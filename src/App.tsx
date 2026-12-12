@@ -27,6 +27,7 @@ import { SMExpressLogo } from './components/SMExpressLogo';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PhoneContainer } from './components/PhoneContainer';
 import { ProfessionalRegistration } from './components/ProfessionalRegistration';
+import { QuickProfessionalRegistration } from './components/QuickProfessionalRegistration';
 import { AuthModal } from './components/AuthModal';
 import { SupabaseSyncModal } from './components/SupabaseSyncModal';
 import { Toast, ToastType } from './components/Toast';
@@ -190,6 +191,8 @@ export default function App() {
   const [selectedServiceForModal, setSelectedServiceForModal] = useState<ServiceDefinition | null>(null);
   const [requestInitialDescription, setRequestInitialDescription] = useState<string>('');
   const [clientTab, setClientTab] = useState<'solicitar' | 'pedidos'>('solicitar');
+  const [isQuickProfOpen, setIsQuickProfOpen] = useState<boolean>(false);
+  const [profInitialTab, setProfInitialTab] = useState<'demandas' | 'cadastro' | 'status'>('demandas');
 
   const [isReviewModalOpen, setIsReviewModalOpen] = useState<boolean>(false);
   const [selectedRequestForReview, setSelectedRequestForReview] = useState<ServiceRequest | null>(null);
@@ -569,12 +572,32 @@ export default function App() {
     setIsRequestModalOpen(true);
   };
 
-  const handleCreateRequest = (newRequest: ServiceRequest) => {
+  const handleCreateRequest = async (newRequest: ServiceRequest) => {
     setRequests(prev => mergeRequestsList(prev, [newRequest]));
     setClientTab('pedidos'); // Automatically switch to orders tracking
-    supabaseService.upsertServiceRequest(newRequest).catch(() => {});
-    // ServiceRequestModal already triggers notificationService.notifyNewRequest to present live links
-    showToast(`Solicitação #${newRequest.id} recebida! Notificações enviadas ao WhatsApp e e-mail (${ADMIN_EMAIL}).`, 'success');
+    // Nunca fingir sucesso: se o banco recusar, avisar o cliente na hora.
+    const result = await supabaseService.upsertServiceRequestChecked(newRequest);
+    if (result.ok) {
+      showToast(`Solicitação #${newRequest.id} recebida e gravada! A SM Express já foi avisada.`, 'success');
+    } else {
+      showToast(`Seu pedido #${newRequest.id} NÃO foi gravado no sistema (${result.error || 'erro desconhecido'}). Chame a SM Express no WhatsApp (12) 99160-1322 para não ficar sem atendimento.`, 'error');
+    }
+  };
+
+  // Cadastro CURTO de prestador: grava primeiro, documentos depois.
+  const handleQuickRegisterProfessional = async (prof: ProfessionalProfile) => {
+    const result = await supabaseService.upsertProfessionalChecked(prof);
+    if (result.ok) {
+      setProfessionals(prev => mergeProfessionalsList(prev, [prof]));
+      notificationService.notifyNewProfessional(prof);
+    }
+    return result;
+  };
+
+  const openFullProfessionalRegistration = () => {
+    setIsQuickProfOpen(false);
+    setProfInitialTab('cadastro');
+    setCurrentView('professional');
   };
 
   const handleDeleteRequest = (requestId: string) => {
@@ -619,10 +642,16 @@ export default function App() {
 
     setUsers(prev => mergeUsersList(prev, [userAccountForProf]));
 
-    supabaseService.upsertProfessional(createdProf).catch(() => {});
-    supabaseService.upsertUser(userAccountForProf).catch(() => {});
     notificationService.notifyNewProfessional(createdProf);
-    showToast(`Cadastro de fornecedor #${profId} recebido com sucesso! Dados preservados no sistema.`, 'success');
+    // Nunca fingir sucesso: confirmar a gravação no banco antes de comemorar.
+    supabaseService.upsertProfessionalChecked(createdProf).then(result => {
+      if (result.ok) {
+        supabaseService.upsertUser(userAccountForProf).catch(() => {});
+        showToast(`Cadastro de fornecedor #${profId} recebido e gravado com sucesso!`, 'success');
+      } else {
+        showToast(`Seu cadastro #${profId} NÃO foi gravado no sistema (${result.error || 'erro desconhecido'}). Chame a SM Express no WhatsApp (12) 99160-1322.`, 'error');
+      }
+    });
   };
 
   const handleApproveProfessional = (profId: string) => {
@@ -1038,6 +1067,19 @@ export default function App() {
                     onSelectCategory={(catId) => handleOpenRequestModal(null, undefined, catId)}
                     services={services}
                   />
+
+                  {/* Chamada para prestadores: cadastro curto, sem documentos de cara */}
+                  <div className="rounded-2xl sm:rounded-3xl bg-[#082140] border border-amber-500/40 shadow-2xl p-5 sm:p-6 text-center space-y-3">
+                    <p className="text-white font-black text-base sm:text-lg">Trabalha com serviços em Taubaté e região?</p>
+                    <p className="text-slate-300 text-xs sm:text-sm">Cadastre-se em 1 minuto — nome, WhatsApp e serviço. Documentos você completa depois.</p>
+                    <button
+                      id="home-quick-professional"
+                      onClick={() => setIsQuickProfOpen(true)}
+                      className="w-full sm:w-auto px-6 py-3.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-lg shadow-amber-400/30 uppercase tracking-wide"
+                    >
+                      Sou prestador — quero receber pedidos
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1097,6 +1139,8 @@ export default function App() {
         {/* VIEW 3: CADASTRO E ÁREA DO PROFISSIONAL */}
         {currentView === 'professional' && (
           <ProfessionalRegistration
+            initialTab={profInitialTab}
+            onOpenQuickRegister={() => setIsQuickProfOpen(true)}
             services={services}
             professionals={professionals}
             requests={requests}
@@ -1109,6 +1153,15 @@ export default function App() {
         )}
 
       </main>
+
+      {/* CADASTRO CURTO DE PRESTADOR */}
+      <QuickProfessionalRegistration
+        isOpen={isQuickProfOpen}
+        onClose={() => setIsQuickProfOpen(false)}
+        services={services}
+        onQuickRegister={handleQuickRegisterProfessional}
+        onCompleteLater={openFullProfessionalRegistration}
+      />
 
       {/* SERVICE REQUEST MODAL (CLEAN & DIRECT) */}
       <ServiceRequestModal

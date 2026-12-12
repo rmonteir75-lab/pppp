@@ -60,6 +60,8 @@ interface ProfessionalRegistrationProps {
     scheduledDate?: string
   ) => void;
   onNavigateToApp?: () => void;
+  initialTab?: 'demandas' | 'cadastro' | 'status';
+  onOpenQuickRegister?: () => void;
 }
 
 export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> = ({
@@ -70,9 +72,11 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
   onOpenAuth,
   onRegisterProfessional,
   onSendQuote,
-  onNavigateToApp
+  onNavigateToApp,
+  initialTab = 'demandas',
+  onOpenQuickRegister
 }) => {
-  const [activeTab, setActiveTab] = useState<'demandas' | 'cadastro' | 'status'>('demandas');
+  const [activeTab, setActiveTab] = useState<'demandas' | 'cadastro' | 'status'>(initialTab);
   
   // ==========================================
   // Form State
@@ -724,6 +728,17 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
         {/* TAB 2: CADASTRO FORM */}
         {activeTab === 'cadastro' && (
           <div>
+            {/* Atalho: cadastro curto primeiro, documentos depois */}
+            {onOpenQuickRegister && !registeredSuccess && (
+              <div className="max-w-2xl mx-auto mb-5 rounded-2xl bg-[#082140] border border-amber-500/40 p-4 text-center space-y-2">
+                <p className="text-white font-black text-sm">Sem foto e documento agora?</p>
+                <p className="text-slate-300 text-xs">Faça o cadastro rápido (nome, WhatsApp e serviço) e complete os documentos depois para ser aprovado.</p>
+                <button type="button" onClick={onOpenQuickRegister}
+                  className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl uppercase tracking-wide">
+                  Cadastro rápido — 1 minuto
+                </button>
+              </div>
+            )}
             {registeredSuccess ? (
               <div className="bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 sm:p-10 text-center max-w-2xl mx-auto shadow-2xl space-y-6">
                 <div className="w-20 h-20 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-500/10">

@@ -8,6 +8,13 @@ import {
   ServiceCategory
 } from '../types';
 
+export interface SaveResult { ok: boolean; error?: string }
+
+const saveError = (e: unknown): SaveResult => ({
+  ok: false,
+  error: e instanceof Error ? e.message : (e as any)?.message || 'Erro desconhecido ao gravar no banco de dados.'
+});
+
 export const supabaseService = {
   isConfigured: () => isSupabaseConfigured,
 
@@ -56,7 +63,11 @@ export const supabaseService = {
   },
 
   async upsertServiceRequest(req: ServiceRequest): Promise<boolean> {
-    if (!supabase || !isSupabaseConfigured) return false;
+    return (await this.upsertServiceRequestChecked(req)).ok;
+  },
+
+  async upsertServiceRequestChecked(req: ServiceRequest): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     try {
       const payload = {
         id: req.id,
@@ -81,9 +92,9 @@ export const supabaseService = {
 
       const { error } = await supabase.from('service_requests').upsert(payload);
       if (error) throw error;
-      return true;
-    } catch {
-      return false;
+      return { ok: true };
+    } catch (e) {
+      return saveError(e);
     }
   },
 
@@ -141,16 +152,20 @@ export const supabaseService = {
   },
 
   async upsertProfessional(prof: ProfessionalProfile): Promise<boolean> {
-    if (!supabase || !isSupabaseConfigured) return false;
+    return (await this.upsertProfessionalChecked(prof)).ok;
+  },
+
+  async upsertProfessionalChecked(prof: ProfessionalProfile): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     try {
       const payload = {
         id: prof.id,
         full_name: prof.fullName,
         trade_name: prof.fullName,
-        cpf_cnpj: prof.cpfCnpj,
+        cpf_cnpj: prof.cpfCnpj?.trim() ? prof.cpfCnpj : null,
         phone: prof.phone,
         whatsapp: prof.phone,
-        email: prof.email,
+        email: prof.email?.trim() ? prof.email : null,
         zip_code: prof.cep,
         neighborhood: prof.neighborhood,
         city: prof.city,
@@ -160,8 +175,8 @@ export const supabaseService = {
         experience_years: parseInt(prof.experienceYears, 10) || 1,
         bio: prof.notes,
         photo_3x4_url: prof.photo3x4Url,
-        terms_accepted: true,
-        background_check_agreed: true,
+        terms_accepted: Boolean(prof.contractSigned),
+        background_check_agreed: Boolean(prof.contractSigned),
         contract_agreed_boleto_clause: prof.contractAgreedBoletoClause ?? true,
         digital_signature: prof.contractSigned ? 'Assinado Digitalmente' : undefined,
         status: prof.status,
@@ -171,9 +186,9 @@ export const supabaseService = {
 
       const { error } = await supabase.from('professional_profiles').upsert(payload);
       if (error) throw error;
-      return true;
-    } catch {
-      return false;
+      return { ok: true };
+    } catch (e) {
+      return saveError(e);
     }
   },
 
