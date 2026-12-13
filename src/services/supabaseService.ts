@@ -121,7 +121,10 @@ export const supabaseService = {
       if (error && /column|schema cache/i.test(error.message || '')) {
         // Colunas novas ainda não criadas no banco: grava o pedido no formato
         // antigo em vez de perder a solicitação (SQL de migração pendente).
-        ({ error } = await supabase.from('service_requests').upsert(payload));
+        const legacyStatus = ['aguardando_orcamentos', 'agendado', 'confirmado', 'em_execucao', 'avaliado'].includes(req.status)
+          ? (req.status === 'aguardando_orcamentos' ? 'pendente_orcamento' : req.status === 'avaliado' ? 'concluido' : 'aprovado')
+          : req.status;
+        ({ error } = await supabase.from('service_requests').upsert({ ...payload, status: legacyStatus }));
       }
       if (error) throw error;
       return { ok: true };
