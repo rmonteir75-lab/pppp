@@ -111,7 +111,7 @@ export const DigitalContractModal: React.FC<DigitalContractModalProps> = ({
                 CLÁUSULAS PRINCIPAIS DE MONETIZAÇÃO E INADIMPLÊNCIA:
               </p>
               <p className="mt-0.5 text-amber-200/90 text-[11px]">
-                O Prestador Parceiro concorda expressamente que <strong className="text-white">30% de todo serviço realizado</strong> deve ser repassado à SM Express em até 3 dias úteis. Em caso de não pagamento, o aplicativo está expressamente autorizado a <strong className="text-white">emitir Boleto Bancário e Nota Fiscal</strong> com juros e encargos legais.
+                O Prestador Parceiro concorda expressamente que <strong className="text-white">margem de 20% sobre o valor do prestador</strong> é acrescentada ao preço final do cliente e deve ser paga à SM Express em até 3 dias úteis. Em caso de não pagamento, o aplicativo está expressamente autorizado a <strong className="text-white">emitir Boleto Bancário e Nota Fiscal</strong> com juros e encargos legais.
               </p>
             </div>
           </div>
@@ -131,16 +131,16 @@ export const DigitalContractModal: React.FC<DigitalContractModalProps> = ({
             </p>
           </div>
 
-          {/* Clause 2: The 30% commission mandate */}
+          {/* Clause 2: The 20% commission mandate */}
           <div className="space-y-2 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
             <h3 className="font-black text-amber-400 text-xs uppercase tracking-wider flex items-center gap-1.5">
-              <DollarSign className="w-4 h-4 text-emerald-400" /> 2. DA COMISSÃO DE INTERMEDIAÇÃO (TAXA DE 30%)
+              <DollarSign className="w-4 h-4 text-emerald-400" /> 2. DA MARGEM DE INTERMEDIAÇÃO (20% SOBRE O VALOR DO PRESTADOR)
             </h3>
             <p className="text-slate-300 text-xs">
-              <strong>2.1.</strong> Para todo e qualquer serviço intermediado, contratado, aceito ou concluído mediante o uso da plataforma SM Express, o <strong>PRESTADOR</strong> compromete-se de forma expressa, irrevogável e irretratável a repassar à conta da <strong>SM EXPRESS</strong> a comissão de <strong>30% (trinta por cento)</strong> sobre o valor bruto total cobrado do cliente final.
+              <strong>2.1.</strong> Para todo e qualquer serviço intermediado, contratado, aceito ou concluído mediante o uso da plataforma SM Express, o <strong>PRESTADOR</strong> compromete-se de forma expressa, irrevogável e irretratável a repassar à conta da <strong>SM EXPRESS</strong> a margem de <strong>20% (vinte por cento)</strong> sobre o valor que o prestador informa querer receber (ex.: prestador R$ 250, cliente paga R$ 300, SM Express fica com R$ 50).
             </p>
             <p className="text-slate-300 text-xs">
-              <strong>2.2.</strong> O repasse da taxa de intermediação de 30% deverá ser realizado em favor da SM Express em até <strong>3 (três) dias úteis</strong> após a confirmação/aceite da solicitação ou execução do trabalho, via chave Pix oficial, transferência bancária ou saldo na carteira digital do aplicativo.
+              <strong>2.2.</strong> O repasse da margem de intermediação de 20% deverá ser realizado em favor da SM Express em até <strong>3 (três) dias úteis</strong> após a confirmação/aceite da solicitação ou execução do trabalho, via chave Pix oficial, transferência bancária ou saldo na carteira digital do aplicativo.
             </p>
           </div>
 
@@ -150,7 +150,7 @@ export const DigitalContractModal: React.FC<DigitalContractModalProps> = ({
               <FileCheck2 className="w-4 h-4 text-red-400" /> 3. DA INADIMPLÊNCIA, EMISSÃO DE BOLETO E MEDIDAS DE COBRANÇA
             </h3>
             <p className="text-slate-300 text-xs">
-              <strong>3.1.</strong> Caso o <strong>PRESTADOR</strong> não realize o pagamento/repasse da comissão de 30% dentro do prazo improrrogável de 3 (três) dias úteis, fica a <strong>SM EXPRESS</strong> expressamente autorizada, por força deste instrumento, a:
+              <strong>3.1.</strong> Caso o <strong>PRESTADOR</strong> não realize o pagamento/repasse da margem de 20% dentro do prazo improrrogável de 3 (três) dias úteis, fica a <strong>SM EXPRESS</strong> expressamente autorizada, por força deste instrumento, a:
             </p>
             <ul className="list-disc list-inside space-y-1.5 text-slate-300 text-xs pl-2">
               <li>
@@ -244,8 +244,8 @@ export const DigitalContractModal: React.FC<DigitalContractModalProps> = ({
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-slate-800/80">
-                  <span className="text-slate-400">Comissão Aceita:</span>
-                  <span className="text-amber-400 font-black">30% por serviço</span>
+                  <span className="text-slate-400">Margem Aceita:</span>
+                  <span className="text-amber-400 font-black">20% por serviço</span>
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-slate-800/80">

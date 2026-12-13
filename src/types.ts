@@ -31,14 +31,53 @@ export interface ServiceDefinition {
   }[];
 }
 
-export type RequestStatus = 
-  | 'pendente_orcamento' // Waiting for admin quote
-  | 'orcamento_recebido' // Admin sent quote, waiting client approval
-  | 'aprovado'           // Client approved, scheduled
-  | 'em_execucao'        // In progress
-  | 'concluido'          // Finished, pending rating
-  | 'avaliado'           // Rated
+export type RequestStatus =
+  | 'pendente_orcamento'    // Novo pedido, aguardando orçamentos dos prestadores
+  | 'aguardando_orcamentos' // Distribuído aos prestadores da categoria
+  | 'orcamento_recebido'    // Orçamento SM enviado, aguardando aprovação do cliente
+  | 'aprovado'              // Cliente aprovou; ordem de serviço gerada
+  | 'agendado'              // Dia/horário marcados
+  | 'confirmado'            // Prestador confirmou na véspera
+  | 'em_execucao'           // In progress
+  | 'concluido'             // Finished, pending rating
+  | 'avaliado'              // Rated
   | 'cancelado';
+
+// Proposta de um prestador para a plataforma (intermediação SM Express).
+// O prestador informa quanto quer receber; o cliente vê providerAmount x 1,20.
+export interface ProviderQuote {
+  id: string;
+  professionalId: string;
+  professionalName: string;
+  providerAmount: number;   // quanto o prestador quer receber
+  clientPrice: number;      // providerAmount x 1,20 (margem de 20%)
+  marginAmount: number;     // clientPrice - providerAmount
+  estimatedHours?: string;
+  availability?: string;    // dia/horário que o prestador pode atender
+  notes?: string;
+  status: 'recebida' | 'selecionada' | 'recusada';
+  createdAt: string;
+}
+
+export interface RequestHistoryEvent {
+  at: string;
+  event: string;
+  by?: string;
+}
+
+export interface WorkOrder {
+  id: string;
+  requestId: string;
+  professionalId: string;
+  professionalName: string;
+  serviceTitle: string;
+  address: string;
+  scheduledDate?: string;
+  providerAmount: number;
+  clientPrice: number;
+  notes?: string;
+  createdAt: string;
+}
 
 export interface ServiceRequest {
   id: string;
@@ -70,12 +109,24 @@ export interface ServiceRequest {
   status: RequestStatus;
   createdAt: string;
   
-  // Quote details set by Admin
+  // Quote details (intermediação: quotedPrice = preço final do cliente)
   quotedPrice?: number;
+  providerAmount?: number;  // quanto o prestador recebe
+  marginPercent?: number;   // 20
+  marginAmount?: number;    // valor da SM Express
   estimatedHours?: string;
   assignedProfessional?: string;
+  assignedProfessionalId?: string;
   adminNotes?: string;
   scheduledDate?: string;
+  quotes?: ProviderQuote[];
+  selectedQuoteId?: string;
+  workOrder?: WorkOrder;
+  history?: RequestHistoryEvent[];
+  providerConfirmedAt?: string;
+  providerConfirmation?: 'confirmado' | 'recusado' | 'sem_resposta';
+  clientRemindedAt?: string;
+  providerRemindedAt?: string;
   
   // Rating given by Client
   rating?: {
@@ -149,14 +200,14 @@ export interface ProfessionalProfile {
   documents?: DocumentItem[]; // Documentos anexados pelo fornecedor (RG, CNH, MEI, etc.)
   notes?: string;
 
-  // Contrato Digital & Repasse de 30%
+  // Contrato Digital & Margem de 20%
   contractSigned?: boolean;
   contractSignedAt?: string;
   contractSignatureUrl?: string;
   contractSignerName?: string;
   contractSignerCpf?: string;
   contractIpHash?: string;
-  contractAgreedCommission?: number; // Ex: 30%
+  contractAgreedCommission?: number; // Margem: 20%
   contractAgreedBoletoClause?: boolean; // Autorização de emissão de boleto em caso de inadimplência
 }
 
@@ -197,7 +248,7 @@ export interface UserAccount {
 }
 
 // =========================================================================
-// TIPOS DA PLATAFORMA DE PAGAMENTOS & COMISSÕES (30%)
+// TIPOS DA PLATAFORMA DE PAGAMENTOS & MARGEM (20%)
 // =========================================================================
 
 export type PaymentStatus = 
@@ -223,9 +274,9 @@ export interface CommissionCharge {
   clientName: string;
   clientPhone: string;
   clientAddress: string;
-  serviceValue: number; // Ex: R$ 100,00
-  commissionPercent: number; // 30%
-  commissionValue: number; // Ex: R$ 30,00
+  serviceValue: number; // Preço final do cliente. Ex: R$ 300,00
+  commissionPercent: number; // Margem de 20% sobre o valor do prestador
+  commissionValue: number; // Ex: prestador R$ 250 -> margem R$ 50
   status: PaymentStatus;
   createdAt: string;
   dueDate: string; // 3 dias úteis
@@ -258,7 +309,7 @@ export interface PaymentGatewaySettings {
   bankName: string;
   bankAgency: string;
   bankAccount: string;
-  commissionRate: number; // 30%
+  commissionRate: number; // Margem de 20%
   daysToPay: number; // 3 dias úteis
   autoBlockAfterDays: number; // 4 dias úteis
   autoIssueBoleto: boolean;

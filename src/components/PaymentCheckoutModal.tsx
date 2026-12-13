@@ -96,7 +96,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 <span className="text-[10px] text-slate-300 font-mono">Fatura #{charge.id}</span>
               </div>
               <h3 className="text-lg font-black text-white">
-                Plataforma de Pagamento da Comissão (30%)
+                Plataforma de Pagamento da Margem (20%)
               </h3>
             </div>
           </div>
@@ -215,7 +215,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     </strong>
                   </div>
                   <div className="bg-amber-400/20 p-2.5 rounded-xl border border-amber-400/60">
-                    <span className="text-[10px] text-amber-900 font-extrabold uppercase block">Comissão a Pagar</span>
+                    <span className="text-[10px] text-amber-900 font-extrabold uppercase block">Margem a Pagar</span>
                     <strong className="text-sm sm:text-base font-black text-amber-950">
                       R$ {charge.commissionValue.toFixed(2)}
                     </strong>
@@ -226,7 +226,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
               {/* Payment Method Selector Tabs */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700">
-                  Selecione a Forma de Pagamento da Comissão:
+                  Selecione a Forma de Pagamento da Margem:
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -486,7 +486,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     <div className="text-[10px] text-slate-700 bg-slate-50 p-2 rounded border border-slate-200">
                       <span className="text-slate-400 block">Pagador (Prestador de Serviço):</span>
                       <div className="font-sans font-bold text-slate-900">{charge.professionalName} • CPF/CNPJ: {charge.professionalCpfCnpj}</div>
-                      <div className="text-slate-500 font-sans">Contrato Digital de Parceria SM Express • Repasse de 30%</div>
+                      <div className="text-slate-500 font-sans">Contrato Digital de Parceria SM Express • Margem de 20%</div>
                     </div>
 
                     {/* Barcode representation */}
@@ -535,7 +535,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
               <div className="p-3 bg-slate-100 rounded-xl border border-slate-200 text-[10px] text-slate-500 leading-relaxed flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong>Aviso de Compliance & Segurança Jurídica:</strong> Conforme Cláusula do Termo de Adesão e Parceria assinado digitalmente, caso o repasse de 30% não ocorra até o 3º dia útil, o sistema emitirá automaticamente cobrança bancária com incidência de multa de 2% e juros de 1% a.m., com eventual bloqueio cautelar da conta do prestador.
+                  <strong>Aviso de Compliance & Segurança Jurídica:</strong> Conforme Cláusula do Termo de Adesão e Parceria assinado digitalmente, caso a margem de 20% não ocorra até o 3º dia útil, o sistema emitirá automaticamente cobrança bancária com incidência de multa de 2% e juros de 1% a.m., com eventual bloqueio cautelar da conta do prestador.
                 </div>
               </div>
             </>

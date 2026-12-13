@@ -370,7 +370,7 @@ Notificação via WhatsApp enviada ao cliente.`;
    * 3. NOTIFICAÇÃO: APROVAÇÃO DO ORÇAMENTO PELO CLIENTE
    */
   public notifyQuoteApproved(req: ServiceRequest, profPhone?: string): NotificationLogItem {
-    const commissionVal = (req.quotedPrice || 0) * 0.30;
+    const commissionVal = req.marginAmount ?? ((req.quotedPrice || 0) / 6);
 
     // 1. Mensagem para o Administrador
     const adminMessage = 
@@ -382,10 +382,10 @@ Notificação via WhatsApp enviada ao cliente.`;
 📍 *Endereço:* ${req.street}, ${req.number} - ${req.neighborhood}
 💵 *Valor Aprovado:* R$ ${(req.quotedPrice || 0).toFixed(2).replace('.', ',')}
 👷 *Prestador Designado:* ${req.assignedProfessional || 'A definir'}
-💼 *Comissão SM Express (30%):* R$ ${commissionVal.toFixed(2).replace('.', ',')}
+💼 *Margem SM Express (20%):* R$ ${commissionVal.toFixed(2).replace('.', ',')}
 📅 *Agendamento:* ${req.scheduledDate || req.desiredDate}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
-Cobrança de comissão e ordem de serviço geradas com sucesso.`;
+Cobrança da margem e ordem de serviço geradas com sucesso.`;
 
     const adminWhatsAppUrl = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(adminMessage)}`;
     const adminWhatsAppBackupUrl = `https://wa.me/${ADMIN_WHATSAPP_BACKUP}?text=${encodeURIComponent(adminMessage)}`;
@@ -417,11 +417,11 @@ Endereço: ${req.street}, ${req.number} - ${req.neighborhood}, ${req.city} - ${r
 
 VALORES & AGENDAMENTO:
 Valor Total do Serviço: R$ ${(req.quotedPrice || 0).toFixed(2)}
-Comissão da Plataforma (30%): R$ ${commissionVal.toFixed(2)}
+Margem SM Express (20% sobre o prestador): R$ ${commissionVal.toFixed(2)}
 Prestador Designado: ${req.assignedProfessional}
 Data Agendada: ${req.scheduledDate || req.desiredDate}
 
-Cobrança de comissão (30%) lançada com vencimento em 3 dias úteis.`;
+Cobrança de margem (20%) lançada com vencimento em 3 dias úteis.`;
 
     const mailtoUrl = buildAdminMailto(emailSubject, emailBody);
 

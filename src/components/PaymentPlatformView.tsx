@@ -87,8 +87,8 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
     const isOverdue = ['atrasado', 'boleto_emitido', 'bloqueado'].includes(charge.status);
     
     const msg = isOverdue
-      ? `🚨 *SM EXPRESS - COBRANÇA DE COMISSÃO EM ATRASO*\n\nOlá *${charge.professionalName}*,\nIdentificamos que o repasse de 30% referente ao serviço *${charge.serviceTitle}* (Fatura #${charge.id}) está vencido.\n\n*Valor com juros/multa:* R$ ${(charge.totalChargedValue || charge.commissionValue).toFixed(2)}\n*Linha Digitável do Boleto:* ${charge.boletoLinhaDigitavel || 'Disponível no App'}\n\nEvite o bloqueio definitivo do seu cadastro regularizando o pagamento via Pix ou Boleto.`
-      : `📋 *SM EXPRESS - LEMBRETE DE COMISSÃO (30%)*\n\nOlá *${charge.professionalName}*,\nLembramos que o repasse de 30% (R$ ${charge.commissionValue.toFixed(2)}) referente ao serviço *${charge.serviceTitle}* vence em *${new Date(charge.dueDate).toLocaleDateString('pt-BR')}*.\n\n*Chave Pix Copia e Cola:* ${charge.pixCopiaCola || 'pix@smexpress.com.br'}\n\nAgradecemos a parceria!`;
+      ? `🚨 *SM EXPRESS - COBRANÇA DA MARGEM EM ATRASO*\n\nOlá *${charge.professionalName}*,\nIdentificamos que a margem de 20% referente ao serviço *${charge.serviceTitle}* (Fatura #${charge.id}) está vencido.\n\n*Valor com juros/multa:* R$ ${(charge.totalChargedValue || charge.commissionValue).toFixed(2)}\n*Linha Digitável do Boleto:* ${charge.boletoLinhaDigitavel || 'Disponível no App'}\n\nEvite o bloqueio definitivo do seu cadastro regularizando o pagamento via Pix ou Boleto.`
+      : `📋 *SM EXPRESS - LEMBRETE DA MARGEM (20%)*\n\nOlá *${charge.professionalName}*,\nLembramos que a margem de 20% (R$ ${charge.commissionValue.toFixed(2)}) referente ao serviço *${charge.serviceTitle}* vence em *${new Date(charge.dueDate).toLocaleDateString('pt-BR')}*.\n\n*Chave Pix Copia e Cola:* ${charge.pixCopiaCola || 'pix@smexpress.com.br'}\n\nAgradecemos a parceria!`;
 
     const encoded = encodeURIComponent(msg);
     window.open(`https://wa.me/55${cleanPhone}?text=${encoded}`, '_blank');
@@ -104,7 +104,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
   };
 
   const handleExportCSV = () => {
-    const headers = ['ID', 'Serviço', 'Profissional', 'CPF/CNPJ', 'Cliente', 'Valor Serviço (R$)', 'Comissão 30% (R$)', 'Status', 'Vencimento', 'Data Pagamento', 'Meio Pagamento'];
+    const headers = ['ID', 'Serviço', 'Profissional', 'CPF/CNPJ', 'Cliente', 'Valor Serviço (R$)', 'Margem 20% (R$)', 'Status', 'Vencimento', 'Data Pagamento', 'Meio Pagamento'];
     const rows = filteredCharges.map(c => [
       c.id,
       `"${c.serviceTitle}"`,
@@ -163,7 +163,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                   <ShieldCheck className="w-3 h-3 text-emerald-400" />
                   Ambiente: Produção (Ativo)
                 </span>
-                <span className="text-xs text-amber-300 font-bold">Repasse de 30% por Serviço</span>
+                <span className="text-xs text-amber-300 font-bold">Margem de 20% por Serviço</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                 Plataforma de Pagamentos & Gateway SM Express
@@ -208,7 +208,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
       {/* Financial KPIs 4-Card Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {/* KPI 1: Comissões Recebidas (30%) */}
+        {/* KPI 1: Margens Recebidas (20%) */}
         <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Comissões Liquidadas</span>
@@ -272,7 +272,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
           </div>
           <div className="text-[11px] text-slate-500 flex items-center justify-between border-t border-slate-100 pt-1.5">
             <span>{charges.length} serviços gerados</span>
-            <span className="text-amber-800 font-bold">30% SM Express</span>
+            <span className="text-amber-800 font-bold">20% SM Express</span>
           </div>
         </div>
 
@@ -285,7 +285,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-black text-slate-900">
-              Fila de Repasses e Cobranças de Comissão (30%)
+              Fila de Repasses e Cobranças de Margem (20%)
             </h3>
             <p className="text-xs text-slate-500">
               Controle individual de faturas geradas por cada serviço aceito pelos prestadores.
@@ -330,7 +330,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                 <th className="py-3 px-3">Profissional / Parceiro</th>
                 <th className="py-3 px-3">Cliente & Serviço</th>
                 <th className="py-3 px-3 text-right">Valor Serviço</th>
-                <th className="py-3 px-3 text-right">Comissão (30%)</th>
+                <th className="py-3 px-3 text-right">Margem (20%)</th>
                 <th className="py-3 px-3 text-center">Vencimento</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-right">Ações do Gateway</th>
@@ -342,9 +342,9 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                   <td colSpan={8} className="py-12 text-center text-slate-400">
                     <div className="max-w-md mx-auto space-y-2">
                       <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="font-bold text-slate-700 text-sm">Nenhuma fatura de comissão registrada no momento</p>
+                      <p className="font-bold text-slate-700 text-sm">Nenhuma fatura de margem registrada no momento</p>
                       <p className="text-[11px] text-slate-500">
-                        As faturas de comissão de 30% são geradas automaticamente pelo sistema à medida que os profissionais aceitam e executam serviços homologados.
+                        As faturas de margem de 20% são geradas automaticamente pelo sistema à medida que os profissionais aceitam e executam serviços homologados.
                       </p>
                     </div>
                   </td>
@@ -379,7 +379,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                         R$ {charge.serviceValue.toFixed(2)}
                       </td>
 
-                      {/* Commission (30%) */}
+                      {/* Commission (20%) */}
                       <td className="py-3.5 px-3 text-right">
                         <strong className="text-sm font-black text-slate-950">
                           R$ {charge.commissionValue.toFixed(2)}
@@ -500,7 +500,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
           <div className="flex items-center gap-2">
             <Scale className="w-5 h-5 text-amber-400" />
             <h4 className="text-base font-extrabold text-white">
-              Régua Automatizada de Cobrança e Gestão de Inadimplência (30%)
+              Régua Automatizada de Cobrança e Gestão de Inadimplência (20%)
             </h4>
           </div>
           <span className="text-xs font-bold text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/30">
@@ -514,7 +514,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
             <span className="text-[10px] font-black text-amber-400 uppercase tracking-wider block">Passo 1 • D0</span>
             <strong className="text-sm font-bold text-white block">Aceite do Serviço</strong>
             <p className="text-slate-400 text-[11px] leading-relaxed">
-              O prestador envia proposta ou clica em interesse. O sistema gera automaticamente a fatura de 30% e o QR Code Pix dinâmico.
+              O prestador envia proposta ou clica em interesse. O sistema gera automaticamente a fatura de 20% e o QR Code Pix dinâmico.
             </p>
           </div>
 
@@ -530,7 +530,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
             <span className="text-[10px] font-black text-orange-400 uppercase tracking-wider block">Passo 3 • D+3</span>
             <strong className="text-sm font-bold text-white block">Vencimento Legal</strong>
             <p className="text-slate-400 text-[11px] leading-relaxed">
-              Último dia para pagamento da comissão sem encargos via Pix, Cartão ou Boleto Bancário.
+              Último dia para pagamento da margem sem encargos via Pix, Cartão ou Boleto Bancário.
             </p>
           </div>
 
@@ -557,7 +557,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
           charge={selectedChargeForCheckout}
           onPaymentSuccess={(chargeId, method) => {
             onUpdateChargeStatus(chargeId, 'pago', method);
-            setActionSuccessMsg(`Comissão #${chargeId} liquidada com sucesso via ${method.toUpperCase()}!`);
+            setActionSuccessMsg(`Margem #${chargeId} liquidada com sucesso via ${method.toUpperCase()}!`);
             setTimeout(() => setActionSuccessMsg(null), 4000);
           }}
         />
@@ -575,7 +575,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                 <Settings className="w-5 h-5 text-amber-400" />
                 <div>
                   <h3 className="font-extrabold text-base text-white">Configurações do Gateway de Pagamento</h3>
-                  <p className="text-[11px] text-slate-300">Integração bancária e parâmetros de comissão SM Express</p>
+                  <p className="text-[11px] text-slate-300">Integração bancária e parâmetros de margem SM Express</p>
                 </div>
               </div>
               <button onClick={() => setIsSettingsOpen(false)} className="text-slate-400 hover:text-white">✕</button>
@@ -630,7 +630,7 @@ export const PaymentPlatformView: React.FC<PaymentPlatformViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Taxa de Comissão Padrão (%)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Margem Padrão (%)</label>
                   <input
                     type="number"
                     value={currentGateway.commissionRate}

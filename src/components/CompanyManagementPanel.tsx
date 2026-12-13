@@ -84,11 +84,11 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
     const completedRequests = requests.filter(r => ['concluido', 'avaliado'].includes(r.status));
     const grossRevenue = completedRequests.reduce((acc, curr) => acc + (curr.quotedPrice || 0), 0);
 
-    // Platform share (30%)
-    const platformShare = grossRevenue * 0.30;
+    // Margem SM (20% sobre o prestador = preco final / 6)
+    const platformShare = grossRevenue / 6;
     
-    // Professionals share (70%)
-    const professionalsShare = grossRevenue * 0.70;
+    // Valor dos prestadores (preço do cliente / 1,20)
+    const professionalsShare = grossRevenue / 1.2;
 
     // Platform charges paid
     const platformPaidCharges = charges
@@ -151,7 +151,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
         title: data.title,
         count: data.count,
         gross: data.gross,
-        platformFee: data.gross * 0.30,
+        platformFee: data.gross / 6,
         avgTicket: data.count > 0 ? data.gross / data.count : 0
       }))
       .sort((a, b) => b.gross - a.gross);
@@ -183,8 +183,8 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
     const headers = ['Indicador', 'Valor'];
     const rows = [
       ['Faturamento Bruto Total', `R$ ${financialData.grossRevenue.toFixed(2)}`],
-      ['Comissao Plataforma SM Express (30%)', `R$ ${financialData.platformShare.toFixed(2)}`],
-      ['Repasse Prestadores (70%)', `R$ ${financialData.professionalsShare.toFixed(2)}`],
+      ['Margem SM Express (20% sobre o prestador)', `R$ ${financialData.platformShare.toFixed(2)}`],
+      ['Valor dos Prestadores (preco cliente / 1,20)', `R$ ${financialData.professionalsShare.toFixed(2)}`],
       ['Custos Operacionais e Gateway', `R$ ${financialData.estimatedGatewayCosts.toFixed(2)}`],
       ['Resultado Liquido Operacional', `R$ ${financialData.netProfit.toFixed(2)}`],
       ['Servicos Concluidos', `${financialData.completedCount}`],
@@ -400,7 +400,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
             <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">Demonstrativo de Resultados</span>
             <h3 className="text-lg font-black text-[#001838]">DRE Operacional da Plataforma</h3>
           </div>
-          <span className="text-xs text-slate-500 font-semibold">Modelo de Intermediação 30% / 70%</span>
+          <span className="text-xs text-slate-500 font-semibold">Margem de 20% sobre o valor do prestador</span>
         </div>
 
         <div className="space-y-3 text-xs">
@@ -418,7 +418,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
           {/* Linha 2: Repasse Prestadores */}
           <div className="flex items-center justify-between p-3 bg-slate-50/60 rounded-xl text-slate-600">
             <span className="flex items-center gap-2 pl-4">
-              <span className="text-red-500 font-bold">(-)</span> Repasse aos Profissionais Credenciados (70%)
+              <span className="text-red-500 font-bold">(-)</span> Valor dos Profissionais Credenciados
             </span>
             <span className="font-semibold text-slate-700">
               R$ {financialData.professionalsShare.toFixed(2)}
@@ -429,7 +429,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
           <div className="flex items-center justify-between p-3.5 bg-blue-50/80 rounded-xl font-bold border border-blue-100">
             <span className="text-blue-950 flex items-center gap-2">
               <Percent className="w-4 h-4 text-blue-700" />
-              (=) Receita Bruta da Empresa (Comissão 30%)
+              (=) Receita Bruta da Empresa (Margem 20%)
             </span>
             <span className="text-sm font-black text-blue-900">
               R$ {financialData.platformShare.toFixed(2)}
@@ -490,7 +490,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
                   <div className="text-right">
                     <span className="font-black text-slate-900 block">R$ {cat.gross.toFixed(2)}</span>
                     <span className="text-[10px] font-bold text-emerald-700">
-                      30%: R$ {cat.platformFee.toFixed(2)}
+                      20%: R$ {cat.platformFee.toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -536,7 +536,7 @@ export const CompanyManagementPanel: React.FC<CompanyManagementPanelProps> = ({
                   <div className="text-right">
                     <span className="font-black text-slate-900 block">R$ {prof.totalGross.toFixed(2)}</span>
                     <span className="text-[10px] font-bold text-indigo-700">
-                      Repasse 70%: R$ {(prof.totalGross * 0.7).toFixed(2)}
+                      Prestador: R$ {(prof.totalGross / 1.2).toFixed(2)}
                     </span>
                   </div>
                 </div>

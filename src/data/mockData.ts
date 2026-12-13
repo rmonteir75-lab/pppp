@@ -374,7 +374,7 @@ export const DEFAULT_PAYMENT_GATEWAY_SETTINGS: PaymentGatewaySettings = {
   bankName: 'Banco Inter S.A. (077)',
   bankAgency: '0001-9',
   bankAccount: '1284902-5',
-  commissionRate: 30, // 30%
+  commissionRate: 20, // 20%
   daysToPay: 3, // 3 dias úteis
   autoBlockAfterDays: 4, // 4º dia útil: bloqueio + emissão de boleto/NFS-e
   autoIssueBoleto: true,

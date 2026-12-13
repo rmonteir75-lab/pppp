@@ -30,7 +30,8 @@ import {
   ShieldCheck,
   UserPlus
 } from 'lucide-react';
-import { ServiceRequest, ProfessionalProfile, ServiceDefinition, ServiceCategory, UserAccount } from '../types';
+import { ServiceRequest, ProfessionalProfile, ServiceDefinition, ServiceCategory, UserAccount, ProviderQuote } from '../types';
+import { clientPriceFromProvider, marginFromProvider } from '../lib/margin';
 import { DigitalContractModal } from './DigitalContractModal';
 import { SMExpressLogo } from './SMExpressLogo';
 
@@ -42,13 +43,14 @@ interface ProfessionalDemandBoardProps {
   onOpenAuth?: (mode?: 'login' | 'register') => void;
   onSwitchToRegister?: () => void;
   onSendQuote: (
-    requestId: string, 
-    price: number, 
-    hours: string, 
-    professionalName: string, 
+    requestId: string,
+    price: number,
+    hours: string,
+    professionalName: string,
     notes: string,
     scheduledDate?: string
   ) => void;
+  onSubmitProviderQuote?: (requestId: string, quote: ProviderQuote) => void;
 }
 
 export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = ({
@@ -58,7 +60,8 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
   currentUser,
   onOpenAuth,
   onSwitchToRegister,
-  onSendQuote
+  onSendQuote,
+  onSubmitProviderQuote
 }) => {
   // Guard: If not logged in or role is cliente, show access barrier
   if (!currentUser || (currentUser.role !== 'profissional' && currentUser.role !== 'admin')) {
@@ -167,7 +170,6 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
       // Text search
       const matchesSearch = 
         req.serviceTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        req.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         req.neighborhood.toLowerCase().includes(searchTerm.toLowerCase()) ||
         req.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
         req.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -187,10 +189,10 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
         return req.serviceId === 'outros_servicos';
       }
       if (filterType === 'pendentes') {
-        return req.status === 'pendente_orcamento';
+        return ['pendente_orcamento','aguardando_orcamentos'].includes(req.status);
       }
       if (filterType === 'minhas_propostas') {
-        return currentProf ? req.assignedProfessional === currentProf.fullName : false;
+        return currentProf ? (req.assignedProfessionalId === currentProf.id || (req.quotes || []).some(q => q.professionalId === currentProf.id)) : false;
       }
 
       return true;
@@ -200,13 +202,13 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
   // Stats
   const stats = useMemo(() => {
     const total = requests.length;
-    const pendentes = requests.filter(r => r.status === 'pendente_orcamento').length;
+    const pendentes = requests.filter(r => ['pendente_orcamento','aguardando_orcamentos'].includes(r.status)).length;
     const outros = requests.filter(r => r.serviceId === 'outros_servicos').length;
     const compativeis = currentProf 
       ? requests.filter(r => isMatchForCurrentProf(r)).length 
       : total;
     const minhasPropostas = currentProf 
-      ? requests.filter(r => r.assignedProfessional === currentProf.fullName).length 
+      ? requests.filter(r => r.assignedProfessionalId === currentProf.id || (r.quotes || []).some(q => q.professionalId === currentProf.id)).length 
       : 0;
 
     return { total, pendentes, outros, compativeis, minhasPropostas };
@@ -220,46 +222,47 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
     setQuotePrice(matchedRate ? String(matchedRate.averagePrice) : (req.quotedPrice ? String(req.quotedPrice) : ''));
     setQuoteHours(req.estimatedHours || '2 horas');
     setQuoteDate(req.desiredDate || new Date().toISOString().split('T')[0]);
-    setQuoteNotes(req.adminNotes || `Olá ${req.clientName}, sou ${currentProf?.fullName || 'o profissional credenciado'} da SM Express. Tenho total disponibilidade para atender sua solicitação com garantia e qualidade.`);
+    setQuoteNotes('');
   };
 
-  // Submit Quote directly
+  // Prestador orça para a plataforma (intermediação SM, sem contato direto)
   const handleDirectSubmitQuote = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeQuotingReq) return;
-
-    const numPrice = parseFloat(quotePrice) || 0;
-    const profName = currentProf ? currentProf.fullName : 'Prestador Parceiro SM Express';
-
-    onSendQuote(
-      activeQuotingReq.id,
-      numPrice,
-      quoteHours,
-      profName,
-      quoteNotes,
-      quoteDate
-    );
-
-    setQuoteSuccessMsg(`Orçamento de R$ ${numPrice.toFixed(2)} enviado diretamente para o cliente ${activeQuotingReq.clientName}! O status foi atualizado para "Orçamento Recebido" e o cliente já pode aprovar no app.`);
+    if (!activeQuotingReq || !currentProf) return;
+    const providerAmount = parseFloat(quotePrice) || 0;
+    if (providerAmount <= 0) return;
+    const quote: ProviderQuote = {
+      id: `Q-${activeQuotingReq.id}-${currentProf.id}`,
+      professionalId: currentProf.id,
+      professionalName: currentProf.fullName,
+      providerAmount,
+      clientPrice: clientPriceFromProvider(providerAmount),
+      marginAmount: marginFromProvider(providerAmount),
+      estimatedHours: quoteHours,
+      availability: quoteDate,
+      notes: quoteNotes,
+      status: 'recebida',
+      createdAt: new Date().toISOString()
+    };
+    if (onSubmitProviderQuote) onSubmitProviderQuote(activeQuotingReq.id, quote);
+    else onSendQuote(activeQuotingReq.id, providerAmount, quoteHours, currentProf.fullName, quoteNotes, quoteDate);
+    setQuoteSuccessMsg(`Proposta enviada para a SM Express: você recebe R$ ${providerAmount.toFixed(2)} e o cliente recebe o orçamento de R$ ${quote.clientPrice.toFixed(2)} pela plataforma.`);
     setActiveQuotingReq(null);
-
-    setTimeout(() => {
-      setQuoteSuccessMsg(null);
-    }, 6000);
+    setTimeout(() => setQuoteSuccessMsg(null), 6000);
   };
 
   // Generate automated WhatsApp notification simulation
   const handleOpenWhatsAppSimulator = (req: ServiceRequest) => {
     const profName = currentProf ? currentProf.fullName : 'Profissional SM Express';
     const profPhone = currentProf ? currentProf.phone : '(12) 99255-5104';
-    const clientPhoneClean = req.clientPhone.replace(/\D/g, '');
+    const clientPhoneClean = '12991601322';
 
     const isOutros = req.serviceId === 'outros_servicos';
     const matchText = isOutros 
       ? `📢 DEMANDA ABERTA (OUTROS SERVIÇOS - OFERTADA A TODOS OS PROFISSIONAIS)`
       : `🎯 DEMANDA COMPATÍVEL COM SEU PERFIL (${req.serviceTitle.toUpperCase()})`;
 
-    const msg = `⚡ *ALERTA AUTOMÁTICO SM EXPRESS*\n\n${matchText}\n\n*Solicitação:* #${req.id} - ${req.serviceTitle}\n*Cliente:* ${req.clientName}\n*Local:* ${req.neighborhood}, ${req.city} - ${req.state}\n*Data Desejada:* ${new Date(req.desiredDate).toLocaleDateString('pt-BR')}\n*Detalhes:* ${Object.entries(req.details).map(([k, v]) => `\n• ${k}: ${v}`).join('')}\n\n👉 *Acesse o App SM Express para enviar seu orçamento direto sem intermediários.*`;
+    const msg = `⚡ *ALERTA AUTOMÁTICO SM EXPRESS*\n\n${matchText}\n\n*Solicitação:* #${req.id} - ${req.serviceTitle}\n*Local:* ${req.neighborhood}, ${req.city} - ${req.state}\n*Data Desejada:* ${new Date(req.desiredDate).toLocaleDateString('pt-BR')}\n*Detalhes:* ${Object.entries(req.details).map(([k, v]) => `\n• ${k}: ${v}`).join('')}\n\n👉 *Envie sua proposta pela plataforma SM Express (quanto você quer receber). A SM apresenta o orçamento ao cliente.*`;
 
     const encodedMsg = encodeURIComponent(msg);
     const whatsappUrl = `https://wa.me/55${clientPhoneClean}?text=${encodedMsg}`;
@@ -398,7 +401,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por bairro, cidade, cliente ou serviço..."
+            placeholder="Buscar por bairro, cidade ou serviço..."
             className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
         </div>
@@ -514,7 +517,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
 
                       {/* Status Tag */}
                       <span className={`px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap ${
-                        req.status === 'pendente_orcamento'
+                        ['pendente_orcamento','aguardando_orcamentos'].includes(req.status)
                           ? 'bg-amber-400 text-slate-950 animate-pulse'
                           : req.status === 'orcamento_recebido'
                           ? 'bg-blue-100 text-blue-800 border border-blue-200'
@@ -522,7 +525,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                           : 'bg-slate-100 text-slate-700'
                       }`}>
-                        {req.status === 'pendente_orcamento' ? '⚡ Aguardando Orçamento' : 
+                        {['pendente_orcamento','aguardando_orcamentos'].includes(req.status) ? '⚡ Aguardando propostas' : 
                          req.status === 'orcamento_recebido' ? 'Orçamento Enviado' :
                          req.status === 'aprovado' ? 'Aprovado pelo Cliente' : req.status}
                       </span>
@@ -532,7 +535,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-1">
                       <div className="flex items-center gap-2">
                         <User className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
-                        <span className="font-semibold text-slate-800">{req.clientName}</span>
+                        <span className="font-semibold text-slate-800">Cliente SM Express (dados liberados só na ordem de serviço)</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <MapPin className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
@@ -633,18 +636,6 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                       <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Mensagem WhatsApp</span>
                     </button>
-
-                    {req.googleMapsUrl && (
-                      <a
-                        href={req.googleMapsUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs transition-colors flex items-center justify-center"
-                        title="Ver rota no Google Maps"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-                      </a>
-                    )}
                   </div>
 
                   {/* Primary Direct Action */}
@@ -653,7 +644,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                     className="px-4 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{hasQuote ? 'Atualizar Proposta' : '⚡ Enviar Orçamento Direto'}</span>
+                    <span>{hasQuote ? 'Atualizar minha proposta' : 'Enviar proposta à SM Express'}</span>
                   </button>
                 </div>
               </div>
@@ -669,13 +660,13 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                  ⚡ Envio Direto ao Cliente • Sem Intermediação
+                  Proposta para a plataforma SM Express • Intermediação
                 </span>
                 <h3 className="text-xl font-black text-slate-900 mt-1">
                   Enviar Orçamento: {activeQuotingReq.serviceTitle}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Cliente: <strong>{activeQuotingReq.clientName}</strong> ({activeQuotingReq.neighborhood}, {activeQuotingReq.city})
+                  Região: <strong>{activeQuotingReq.neighborhood}, {activeQuotingReq.city}</strong> — nome, telefone e endereço do cliente só aparecem na ordem de serviço, após aprovação.
                 </p>
               </div>
               <button
@@ -698,7 +689,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Valor Total do Orçamento (R$) *
+                    Quanto você quer receber (R$) *
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">R$</span>
@@ -730,13 +721,13 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                 </div>
               </div>
 
-              {/* Commission 30% Breakdown */}
+              {/* Commission 20% Breakdown */}
               {parseFloat(quotePrice) > 0 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between font-extrabold text-[#001838]">
                     <span className="flex items-center gap-1">
                       <Scale className="w-3.5 h-3.5 text-amber-600" />
-                      Divisão Contratual de Repasse (30% SM Express):
+                      Margem SM Express de 20% sobre o seu valor:
                     </span>
                     <span className="text-[10px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-bold">
                       Termo Assinado
@@ -744,27 +735,28 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-slate-700 bg-white p-2.5 rounded-xl border border-amber-100">
                     <div>
-                      <span className="text-[11px] text-slate-500 block">Sua Receita Bruta (Cliente):</span>
+                      <span className="text-[11px] text-slate-500 block">Você recebe:</span>
                       <strong className="text-emerald-700 text-sm">
                         R$ {parseFloat(quotePrice).toFixed(2)}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">Comissão SM Express (30%):</span>
+                      <span className="text-[11px] text-slate-500 block">Margem SM Express (20%):</span>
                       <strong className="text-red-700 text-sm">
-                        R$ {(parseFloat(quotePrice) * 0.30).toFixed(2)}
+                        R$ {(parseFloat(quotePrice) * 0.2).toFixed(2)}
                       </strong>
+                      <span className="text-[11px] text-slate-500 block">Cliente paga: R$ {(parseFloat(quotePrice) * 1.2).toFixed(2)}</span>
                     </div>
                   </div>
                   <p className="text-[10px] text-slate-500 leading-tight">
-                    * O repasse de 30% deve ser realizado em até <strong>3 dias úteis</strong> após a conclusão/aceite. Caso não seja quitado, o sistema emitirá boleto com encargos e NFS-e de intermediação.
+                    * A margem de 20% é paga à SM Express em até <strong>3 dias úteis</strong> após a aprovação/conclusão (Pix). Quem não paga fica suspenso de novos pedidos.
                   </p>
                 </div>
               )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Data Sugerida para Realização
+                  Sua disponibilidade (data)
                 </label>
                 <input
                   type="date"
@@ -776,7 +768,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mensagem / Detalhes da Proposta para o Cliente
+                  Detalhes da proposta (o que está incluído)
                 </label>
                 <textarea
                   rows={3}
@@ -800,7 +792,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
                   className="px-6 py-2.5 bg-[#001838] text-amber-400 hover:bg-[#00224f] font-black text-xs rounded-xl shadow-lg flex items-center gap-2 uppercase tracking-wider"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Enviar Orçamento Direto</span>
+                  <span>Enviar proposta à SM Express</span>
                 </button>
               </div>
             </form>
@@ -839,7 +831,7 @@ export const ProfessionalDemandBoard: React.FC<ProfessionalDemandBoardProps> = (
             </div>
 
             <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl">
-              <strong>Destinatário Cliente:</strong> {whatsAppModalData.req.clientName} ({whatsAppModalData.req.clientPhone})
+              <strong>Destinatário:</strong> SM Express (12) 99160-1322 — contato direto com o cliente não é liberado
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">

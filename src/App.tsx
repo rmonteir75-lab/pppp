@@ -35,6 +35,8 @@ import { supabaseService } from './services/supabaseService';
 import { isSupabaseConfigured } from './lib/supabase';
 import { safeSetItem, safeGetItem, safeRemoveItem, idbGet } from './utils/storage';
 import { notificationService, ADMIN_EMAIL, ADMIN_WHATSAPP_FORMATTED } from './services/notificationService';
+import { MARGIN_PERCENT, clientPriceFromProvider, marginFromProvider, providerAmountFromClient, marginFromClientPrice } from './lib/margin';
+import type { ProviderQuote } from './types';
 
 // Merge users without duplicate email or id, preserving updated fields
 function mergeUsersList(base: UserAccount[], incoming: UserAccount[]): UserAccount[] {
@@ -154,9 +156,9 @@ export default function App() {
   const metrics: AdminMetrics = {
     totalSolicitacoes: requests.length,
     totalOrcamentos: requests.filter(r => r.status === 'orcamento_recebido' || (r.quotedPrice !== undefined && r.quotedPrice > 0)).length,
-    totalAgendamentos: requests.filter(r => ['aprovado', 'em_execucao', 'concluido', 'avaliado'].includes(r.status)).length,
+    totalAgendamentos: requests.filter(r => ['aprovado', 'agendado', 'confirmado', 'em_execucao', 'concluido', 'avaliado'].includes(r.status)).length,
     totalFaturamento: requests
-      .filter(r => ['aprovado', 'em_execucao', 'concluido', 'avaliado'].includes(r.status))
+      .filter(r => ['aprovado', 'agendado', 'confirmado', 'em_execucao', 'concluido', 'avaliado'].includes(r.status))
       .reduce((acc, r) => acc + (r.quotedPrice || 0), 0)
   };
   
@@ -356,7 +358,7 @@ export default function App() {
         photo3x4Url: newUser.photo3x4Url || newUser.avatarUrl,
         contractSigned: true,
         contractSignedAt: new Date().toISOString(),
-        contractAgreedCommission: 30,
+        contractAgreedCommission: 20,
         contractAgreedBoletoClause: true
       };
       setProfessionals(prev => mergeProfessionalsList(prev, [newProf]));
@@ -492,7 +494,7 @@ export default function App() {
   const handleDeleteCharge = (chargeId: string) => {
     setCommissionCharges(prev => prev.filter(c => c.id !== chargeId));
     supabaseService.deleteCommissionCharge(chargeId).catch(() => {});
-    showToast('Cobrança de comissão excluída.', 'info');
+    showToast('Cobrança da margem excluída.', 'info');
   };
 
   const handleBatchDeleteRequests = (requestIds: string[]) => {
@@ -572,7 +574,13 @@ export default function App() {
     setIsRequestModalOpen(true);
   };
 
-  const handleCreateRequest = async (newRequest: ServiceRequest) => {
+  const handleCreateRequest = async (incoming: ServiceRequest) => {
+    const newRequest: ServiceRequest = {
+      ...incoming,
+      status: 'aguardando_orcamentos',
+      marginPercent: MARGIN_PERCENT,
+      history: [...(incoming.history || []), { at: new Date().toISOString(), event: 'Pedido recebido e distribuído aos prestadores aprovados da categoria', by: 'cliente' }]
+    };
     setRequests(prev => mergeRequestsList(prev, [newRequest]));
     setClientTab('pedidos'); // Automatically switch to orders tracking
     // Nunca fingir sucesso: se o banco recusar, avisar o cliente na hora.
@@ -678,6 +686,111 @@ export default function App() {
     supabaseService.deleteProfessional(profId).catch(() => {});
   };
 
+
+  const pushHistory = (req: ServiceRequest, event: string, by?: string): ServiceRequest => ({
+    ...req,
+    history: [...(req.history || []), { at: new Date().toISOString(), event, by }]
+  });
+
+  const persistRequest = (req: ServiceRequest) => {
+    setRequests(prev => prev.map(r => r.id === req.id ? req : r));
+    supabaseService.upsertServiceRequest(req).catch(() => {});
+  };
+
+  // Prestador orça para a plataforma: informa quanto quer receber.
+  const handleSubmitProviderQuote = (requestId: string, quote: ProviderQuote) => {
+    const target = requests.find(r => r.id === requestId);
+    if (!target) return;
+    const quotes = [...(target.quotes || []).filter(q => q.professionalId !== quote.professionalId), quote];
+    const updated = pushHistory({ ...target, quotes, status: 'aguardando_orcamentos' as RequestStatus },
+      `Proposta recebida de ${quote.professionalName}: prestador ${quote.providerAmount.toFixed(2)} / cliente ${quote.clientPrice.toFixed(2)}`, 'prestador');
+    persistRequest(updated);
+    showToast('Proposta enviada para a SM Express. O cliente recebe o orçamento pela plataforma, sem contato direto.', 'success');
+  };
+
+  // Admin escolhe a melhor proposta e envia orçamento SM ao cliente.
+  const handleSelectQuote = (requestId: string, quoteId: string) => {
+    const target = requests.find(r => r.id === requestId);
+    const quote = target?.quotes?.find(q => q.id === quoteId);
+    if (!target || !quote) return;
+    const updated = pushHistory({
+      ...target,
+      quotes: (target.quotes || []).map(q => ({ ...q, status: q.id === quoteId ? 'selecionada' as const : 'recusada' as const })),
+      selectedQuoteId: quoteId,
+      quotedPrice: quote.clientPrice,
+      providerAmount: quote.providerAmount,
+      marginPercent: MARGIN_PERCENT,
+      marginAmount: quote.marginAmount,
+      estimatedHours: quote.estimatedHours || target.estimatedHours,
+      assignedProfessional: quote.professionalName,
+      assignedProfessionalId: quote.professionalId,
+      scheduledDate: quote.availability || target.scheduledDate || target.desiredDate,
+      status: 'orcamento_recebido' as RequestStatus
+    }, `Melhor proposta selecionada (${quote.professionalName}); orçamento SM de ${quote.clientPrice.toFixed(2)} enviado ao cliente`, 'admin');
+    persistRequest(updated);
+    notificationService.notifyQuoteSent(updated, quote.clientPrice, quote.estimatedHours || '', quote.professionalName, quote.notes || '', updated.scheduledDate);
+    showToast(`Orçamento SM enviado ao cliente: R$ ${quote.clientPrice.toFixed(2).replace('.', ',')} (sem mostrar a divisão nem telefone do prestador).`, 'success');
+  };
+
+  const ensureMarginCharge = (targetReq: ServiceRequest) => {
+    if (!targetReq.quotedPrice || !targetReq.assignedProfessional) return;
+    const prof = professionals.find(p => p.id === targetReq.assignedProfessionalId || p.fullName === targetReq.assignedProfessional);
+    const providerAmount = targetReq.providerAmount ?? providerAmountFromClient(targetReq.quotedPrice);
+    const marginValue = targetReq.marginAmount ?? marginFromProvider(providerAmount);
+    const dueDate = new Date(); dueDate.setDate(dueDate.getDate() + 3);
+    const chargeId = `MAR-${targetReq.id.replace(/\D/g, '') || Math.floor(1000 + Math.random() * 9000)}`;
+    const formattedAddress = [targetReq.street, targetReq.number, targetReq.neighborhood, targetReq.city, targetReq.state].filter(Boolean).join(', ');
+    setCommissionCharges(prev => {
+      if (prev.some(c => c.requestId === targetReq.id)) return prev;
+      const newCharge: CommissionCharge = {
+        id: chargeId,
+        requestId: targetReq.id,
+        serviceTitle: targetReq.serviceTitle,
+        professionalId: prof?.id || targetReq.assignedProfessionalId || 'PRO-DIR',
+        professionalName: targetReq.assignedProfessional!,
+        professionalCpfCnpj: prof?.cpfCnpj || '',
+        professionalPhone: prof?.phone || '',
+        clientName: targetReq.clientName,
+        clientPhone: targetReq.clientPhone || '',
+        clientAddress: formattedAddress,
+        serviceValue: targetReq.quotedPrice!,
+        commissionPercent: MARGIN_PERCENT,
+        commissionValue: marginValue,
+        status: 'pendente',
+        createdAt: new Date().toISOString(),
+        dueDate: dueDate.toISOString(),
+        notes: `Margem de 20% sobre o valor do prestador (prestador R$ ${providerAmount.toFixed(2)}; cliente R$ ${targetReq.quotedPrice!.toFixed(2)}). Fase 1: prestador paga via Pix em até 3 dias úteis.`
+      };
+      supabaseService.upsertCommissionCharge(newCharge).catch(() => {});
+      return [newCharge, ...prev];
+    });
+  };
+
+  // Confirmação de véspera / lembretes (fila manual no painel)
+  const handleProviderConfirmation = (requestId: string, confirmation: 'confirmado' | 'recusado' | 'sem_resposta') => {
+    const target = requests.find(r => r.id === requestId);
+    if (!target) return;
+    const updated = pushHistory({
+      ...target,
+      providerConfirmation: confirmation,
+      providerConfirmedAt: confirmation === 'confirmado' ? new Date().toISOString() : target.providerConfirmedAt,
+      status: confirmation === 'confirmado' ? 'confirmado' as RequestStatus : target.status
+    }, confirmation === 'confirmado' ? 'Prestador confirmou presença' : confirmation === 'recusado' ? 'Prestador NÃO confirmou presença — trocar prestador' : 'Prestador sem resposta ao lembrete de véspera', 'admin');
+    persistRequest(updated);
+  };
+
+  const handleMarkReminded = (requestId: string, who: 'prestador' | 'cliente') => {
+    const target = requests.find(r => r.id === requestId);
+    if (!target) return;
+    const now = new Date().toISOString();
+    const updated = pushHistory({
+      ...target,
+      providerRemindedAt: who === 'prestador' ? now : target.providerRemindedAt,
+      clientRemindedAt: who === 'cliente' ? now : target.clientRemindedAt
+    }, `Lembrete de véspera enviado ao ${who} (link pronto no painel)`, 'admin');
+    persistRequest(updated);
+  };
+
   const handleSendQuoteByAdmin = (
     requestId: string, 
     price: number, 
@@ -692,7 +805,10 @@ export default function App() {
         if (req.id === requestId) {
           const updatedReq = {
             ...req,
-            quotedPrice: price,
+            providerAmount: price,
+            marginPercent: MARGIN_PERCENT,
+            marginAmount: marginFromProvider(price),
+            quotedPrice: clientPriceFromProvider(price),
             estimatedHours: hours,
             assignedProfessional: prof,
             adminNotes: notes,
@@ -710,75 +826,44 @@ export default function App() {
     });
 
     if (targetQuoteReq) {
-      notificationService.notifyQuoteSent(targetQuoteReq, price, hours, prof, notes, scheduledDate);
-      showToast(`Orçamento de R$ ${price.toFixed(2).replace('.', ',')} enviado! Cliente e administrador notificados via WhatsApp e e-mail.`, 'success');
+      notificationService.notifyQuoteSent(targetQuoteReq, clientPriceFromProvider(price), hours, prof, notes, scheduledDate);
+      showToast(`Orçamento SM de R$ ${clientPriceFromProvider(price).toFixed(2).replace('.', ',')} enviado ao cliente (prestador R$ ${price.toFixed(2).replace('.', ',')} + margem de 20%).`, 'success');
     }
   };
 
   const handleApproveQuoteByClient = (requestId: string) => {
-    let approvedReq: ServiceRequest | undefined;
-    setRequests(prev => {
-      const updated = prev.map(req => {
-        if (req.id === requestId) {
-          const u = {
-            ...req,
-            status: 'aprovado' as RequestStatus,
-            scheduledDate: req.desiredDate + ' 09:00'
-          };
-          approvedReq = u;
-          return u;
-        }
-        return req;
-      });
-      const target = updated.find(r => r.id === requestId);
-      if (target) supabaseService.upsertServiceRequest(target).catch(() => {});
-      return updated;
-    });
-
-    // Generate commission charge for the assigned professional
     const targetReq = requests.find(r => r.id === requestId);
-    if (targetReq && targetReq.quotedPrice && targetReq.assignedProfessional) {
-      const prof = professionals.find(p => p.fullName === targetReq.assignedProfessional || p.id === targetReq.assignedProfessional);
-      const commissionVal = targetReq.quotedPrice * 0.30;
-      const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 3);
-      const chargeId = `COM-${targetReq.id.replace(/\D/g, '') || Math.floor(1000 + Math.random() * 9000)}`;
-      const formattedAddress = [targetReq.street, targetReq.number, targetReq.neighborhood, targetReq.city, targetReq.state].filter(Boolean).join(', ');
-
-      setCommissionCharges(prev => {
-        if (prev.some(c => c.requestId === targetReq.id)) return prev;
-        const newCharge: CommissionCharge = {
-          id: chargeId,
-          requestId: targetReq.id,
-          serviceTitle: targetReq.serviceTitle,
-          professionalId: prof?.id || 'PRO-DIR',
-          professionalName: targetReq.assignedProfessional,
-          professionalCpfCnpj: prof?.cpfCnpj || '',
-          professionalPhone: prof?.phone || '(12) 99255-5104',
-          clientName: targetReq.clientName,
-          clientPhone: targetReq.clientPhone || '',
-          clientAddress: formattedAddress || '',
-          serviceValue: targetReq.quotedPrice || 0,
-          commissionPercent: 30,
-          commissionValue: commissionVal,
-          status: 'pendente',
-          createdAt: new Date().toISOString(),
-          dueDate: dueDate.toISOString(),
-          pixCopiaCola: '54892311000190'
-        };
-        supabaseService.upsertCommissionCharge(newCharge).catch(() => {});
-        return [newCharge, ...prev];
-      });
-    }
-
-    if (approvedReq) {
-      const assignedProfName = (approvedReq as ServiceRequest).assignedProfessional;
-      const prof = assignedProfName 
-        ? professionals.find(p => p.fullName === assignedProfName || p.id === assignedProfName) 
-        : undefined;
-      notificationService.notifyQuoteApproved(approvedReq, prof?.phone);
-      showToast(`Orçamento aprovado! Administrador (${ADMIN_WHATSAPP_FORMATTED}) e prestador notificados via WhatsApp.`, 'success');
-    }
+    if (!targetReq) return;
+    const scheduled = targetReq.scheduledDate || (targetReq.desiredDate + ' 09:00');
+    const address = [targetReq.street, targetReq.number, targetReq.neighborhood, targetReq.city, targetReq.state].filter(Boolean).join(', ');
+    const providerAmount = targetReq.providerAmount ?? (targetReq.quotedPrice ? providerAmountFromClient(targetReq.quotedPrice) : 0);
+    const approvedReq = pushHistory({
+      ...targetReq,
+      status: 'agendado' as RequestStatus,
+      scheduledDate: scheduled,
+      providerAmount,
+      marginPercent: MARGIN_PERCENT,
+      marginAmount: targetReq.marginAmount ?? marginFromProvider(providerAmount),
+      providerConfirmation: 'sem_resposta' as const,
+      workOrder: targetReq.workOrder || {
+        id: `OS-${targetReq.id.replace(/\D/g, '') || Math.floor(1000 + Math.random() * 9000)}`,
+        requestId: targetReq.id,
+        professionalId: targetReq.assignedProfessionalId || '',
+        professionalName: targetReq.assignedProfessional || 'Prestador SM Express',
+        serviceTitle: targetReq.serviceTitle,
+        address,
+        scheduledDate: scheduled,
+        providerAmount,
+        clientPrice: targetReq.quotedPrice || clientPriceFromProvider(providerAmount),
+        notes: targetReq.adminNotes,
+        createdAt: new Date().toISOString()
+      }
+    }, 'Cliente aprovou o orçamento; ordem de serviço gerada para o prestador', 'cliente');
+    persistRequest(approvedReq);
+    ensureMarginCharge(approvedReq);
+    const prof = professionals.find(p => p.id === approvedReq.assignedProfessionalId || p.fullName === approvedReq.assignedProfessional);
+    notificationService.notifyQuoteApproved(approvedReq, prof?.phone);
+    showToast('Orçamento aprovado! Ordem de serviço gerada e margem de 20% registrada. A comunicação continua pela SM Express.', 'success');
   };
 
   const handleUpdateStatusByAdmin = (requestId: string, newStatus: RequestStatus) => {
@@ -802,41 +887,9 @@ export default function App() {
       showToast(`Status alterado para "${newStatus}". Notificação WhatsApp/E-mail gerada.`, 'info');
     }
 
-    if (newStatus === 'aprovado' || newStatus === 'concluido') {
+    if (newStatus === 'aprovado' || newStatus === 'agendado' || newStatus === 'concluido') {
       const targetReq = requests.find(r => r.id === requestId);
-      if (targetReq && targetReq.quotedPrice && targetReq.assignedProfessional) {
-        const prof = professionals.find(p => p.fullName === targetReq.assignedProfessional || p.id === targetReq.assignedProfessional);
-        const commissionVal = targetReq.quotedPrice * 0.30;
-        const dueDate = new Date();
-        dueDate.setDate(dueDate.getDate() + 3);
-        const chargeId = `COM-${targetReq.id.replace(/\D/g, '') || Math.floor(1000 + Math.random() * 9000)}`;
-        const formattedAddress = [targetReq.street, targetReq.number, targetReq.neighborhood, targetReq.city, targetReq.state].filter(Boolean).join(', ');
-
-        setCommissionCharges(prev => {
-          if (prev.some(c => c.requestId === targetReq.id)) return prev;
-          const newCharge: CommissionCharge = {
-            id: chargeId,
-            requestId: targetReq.id,
-            serviceTitle: targetReq.serviceTitle,
-            professionalId: prof?.id || 'PRO-DIR',
-            professionalName: targetReq.assignedProfessional,
-            professionalCpfCnpj: prof?.cpfCnpj || '',
-            professionalPhone: prof?.phone || '(12) 99255-5104',
-            clientName: targetReq.clientName,
-            clientPhone: targetReq.clientPhone || '',
-            clientAddress: formattedAddress || '',
-            serviceValue: targetReq.quotedPrice || 0,
-            commissionPercent: 30,
-            commissionValue: commissionVal,
-            status: 'pendente',
-            createdAt: new Date().toISOString(),
-            dueDate: dueDate.toISOString(),
-            pixCopiaCola: '54892311000190'
-          };
-          supabaseService.upsertCommissionCharge(newCharge).catch(() => {});
-          return [newCharge, ...prev];
-        });
-      }
+      if (targetReq) ensureMarginCharge({ ...targetReq, status: newStatus });
     }
   };
 
@@ -1115,6 +1168,9 @@ export default function App() {
             currentUser={currentUser}
             onOpenAuth={handleOpenAuth}
             onSendQuote={handleSendQuoteByAdmin}
+            onSelectQuote={handleSelectQuote}
+            onProviderConfirmation={handleProviderConfirmation}
+            onMarkReminded={handleMarkReminded}
             onUpdateStatus={handleUpdateStatusByAdmin}
             onApproveProfessional={handleApproveProfessional}
             onDeleteProfessional={handleDeleteProfessional}
@@ -1148,6 +1204,7 @@ export default function App() {
             onOpenAuth={handleOpenAuth}
             onRegisterProfessional={handleRegisterProfessional}
             onSendQuote={handleSendQuoteByAdmin}
+            onSubmitProviderQuote={handleSubmitProviderQuote}
             onNavigateToApp={() => setCurrentView('client')}
           />
         )}

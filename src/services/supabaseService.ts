@@ -47,8 +47,20 @@ export const supabaseService = {
         status: item.status || 'pendente_orcamento',
         createdAt: item.created_at || new Date().toISOString(),
         quotedPrice: item.quoted_price ? Number(item.quoted_price) : undefined,
+        providerAmount: item.provider_amount ? Number(item.provider_amount) : undefined,
+        marginPercent: item.margin_percent ? Number(item.margin_percent) : 20,
+        marginAmount: item.margin_amount ? Number(item.margin_amount) : undefined,
         estimatedHours: item.estimated_hours,
         assignedProfessional: item.assigned_professional,
+        assignedProfessionalId: item.assigned_professional_id || undefined,
+        quotes: Array.isArray(item.provider_quotes) ? item.provider_quotes : undefined,
+        selectedQuoteId: item.selected_quote_id || undefined,
+        workOrder: item.work_order || undefined,
+        history: Array.isArray(item.history) ? item.history : undefined,
+        providerConfirmedAt: item.provider_confirmed_at || undefined,
+        providerConfirmation: item.provider_confirmation || undefined,
+        clientRemindedAt: item.client_reminded_at || undefined,
+        providerRemindedAt: item.provider_reminded_at || undefined,
         adminNotes: item.admin_notes,
         scheduledDate: item.scheduled_date,
         rating: item.rating ? {
@@ -90,7 +102,27 @@ export const supabaseService = {
         client_feedback: req.rating?.comment
       };
 
-      const { error } = await supabase.from('service_requests').upsert(payload);
+      const intermediationPayload = {
+        ...payload,
+        provider_amount: req.providerAmount,
+        margin_percent: req.marginPercent ?? 20,
+        margin_amount: req.marginAmount,
+        assigned_professional_id: req.assignedProfessionalId,
+        provider_quotes: req.quotes || [],
+        selected_quote_id: req.selectedQuoteId,
+        work_order: req.workOrder || null,
+        history: req.history || [],
+        provider_confirmed_at: req.providerConfirmedAt,
+        provider_confirmation: req.providerConfirmation,
+        client_reminded_at: req.clientRemindedAt,
+        provider_reminded_at: req.providerRemindedAt
+      };
+      let { error } = await supabase.from('service_requests').upsert(intermediationPayload);
+      if (error && /column|schema cache/i.test(error.message || '')) {
+        // Colunas novas ainda não criadas no banco: grava o pedido no formato
+        // antigo em vez de perder a solicitação (SQL de migração pendente).
+        ({ error } = await supabase.from('service_requests').upsert(payload));
+      }
       if (error) throw error;
       return { ok: true };
     } catch (e) {
@@ -409,7 +441,7 @@ export const supabaseService = {
         bankName: data.bank_name,
         bankAgency: data.bank_agency,
         bankAccount: data.bank_account,
-        commissionRate: Number(data.commission_rate) || 30,
+        commissionRate: Number(data.commission_rate) || 20,
         daysToPay: Number(data.days_to_pay) || 3,
         autoBlockAfterDays: Number(data.auto_block_after_days) || 4,
         autoIssueBoleto: Boolean(data.auto_issue_boleto_on_overdue ?? true),

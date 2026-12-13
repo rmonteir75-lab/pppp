@@ -240,7 +240,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
   };
 
   const handleSingleZeroCharge = (chargeId: string) => {
-    if (window.confirm(`Deseja zerar a cobrança de comissão #${chargeId}?`)) {
+    if (window.confirm(`Deseja zerar a cobrança da margem #${chargeId}?`)) {
       if (onBatchDeleteCharges) {
         onBatchDeleteCharges([chargeId]);
       } else if (onDeleteCharge) {
@@ -515,7 +515,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
   }, [requests, searchTerm, statusFilter, categoryFilter, professionalFilter, dateRangePreset, startDate, endDate]);
 
   // =========================================================================
-  // 3. DATASET: Relatório Financeiro & Comissões (30%)
+  // 3. DATASET: Relatório Financeiro & Margens (20%)
   // =========================================================================
   const filteredCommissions = useMemo(() => {
     return charges.filter(charge => {
@@ -647,13 +647,13 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
     if (selectedReportType === 'aceites') {
       const totalAccepted = filteredAcceptances.length;
       const totalServiceVolume = filteredAcceptances.reduce((acc, a) => acc + (a.quotedPrice || 0), 0);
-      const totalCommissionsEarnable = totalServiceVolume * 0.30;
+      const totalCommissionsEarnable = totalServiceVolume / 6;
       const completedCount = filteredAcceptances.filter(a => a.status === 'concluido').length;
 
       return {
         card1: { label: 'Serviços Aceitos / Fechados', val: totalAccepted, icon: FileCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
         card2: { label: 'Volume Total Negociado', val: formatMoney(totalServiceVolume), icon: DollarSign, color: 'text-amber-600 bg-amber-50 border-amber-200' },
-        card3: { label: 'Comissões Estimadas (30%)', val: formatMoney(totalCommissionsEarnable), icon: TrendingUp, color: 'text-blue-600 bg-blue-50 border-blue-200' },
+        card3: { label: 'Margens Estimadas (20%)', val: formatMoney(totalCommissionsEarnable), icon: TrendingUp, color: 'text-blue-600 bg-blue-50 border-blue-200' },
         card4: { label: 'Serviços Concluídos', val: completedCount, icon: CheckCircle2, color: 'text-purple-600 bg-purple-50 border-purple-200' },
       };
     }
@@ -728,7 +728,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         'Categoria',
         'Prestador Designado',
         'Valor do Serviço (R$)',
-        'Comissão SM Express 30% (R$)',
+        'Margem SM Express 20% (R$)',
         'Status da Execução',
         'Endereço do Atendimento'
       ];
@@ -772,7 +772,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
               .filter(Boolean)
               .join(', ');
             const val = r.quotedPrice || 0;
-            const com = val * 0.30;
+            const com = val / 6;
             rows.push([
               c.id,
               `"${c.name}"`,
@@ -846,8 +846,8 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         'Categoria', 
         'Serviço Aceito', 
         'Valor do Serviço (R$)', 
-        'Taxa Comissão (%)',
-        'Valor Comissão SM Express (R$)',
+        'Margem (%)',
+        'Valor Margem SM Express (R$)',
         'Data Agendada',
         'Status de Execução'
       ];
@@ -861,8 +861,8 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         `"${a.serviceId}"`,
         `"${a.serviceTitle}"`,
         (a.quotedPrice || 0).toFixed(2).replace('.', ','),
-        '30%',
-        ((a.quotedPrice || 0) * 0.30).toFixed(2).replace('.', ','),
+        '20%',
+        ((a.quotedPrice || 0) / 6).toFixed(2).replace('.', ','),
         `"${a.scheduledDate || a.desiredDate || ''}"`,
         `"${a.status}"`
       ]);
@@ -877,8 +877,8 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         'Cliente Final',
         'Serviço Prestado', 
         'Valor do Serviço (R$)', 
-        'Comissão (%)', 
-        'Valor da Comissão (R$)', 
+        'Margem (%)', 
+        'Valor da Margem (R$)', 
         'Data de Vencimento', 
         'Status Pagamento',
         'Código Pix',
@@ -924,7 +924,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         `"${p.phone}"`,
         `"${p.city}/${p.state}"`,
         `"${p.categories.join(', ')}"`,
-        p.contractSigned ? 'Sim (30% Aceito)' : 'Pendente',
+        p.contractSigned ? 'Sim (20% Aceito)' : 'Pendente',
         p.documents?.length || 0,
         `"${p.status}"`
       ]);
@@ -940,8 +940,8 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         'Prestador',
         'Valor Orçado (R$)',
         'Status Pedido',
-        'Comissão 30% (R$)',
-        'Status Comissão'
+        'Margem 20% (R$)',
+        'Status da Margem'
       ];
       rows = requests.map(r => {
         const matchingCharge = charges.find(c => c.requestId === r.id);
@@ -955,7 +955,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
           `"${r.assignedProfessional || 'Pendente'}"`,
           (r.quotedPrice || 0).toFixed(2).replace('.', ','),
           `"${r.status}"`,
-          matchingCharge ? matchingCharge.commissionValue.toFixed(2).replace('.', ',') : ((r.quotedPrice || 0) * 0.30).toFixed(2).replace('.', ','),
+          matchingCharge ? matchingCharge.commissionValue.toFixed(2).replace('.', ',') : ((r.quotedPrice || 0) / 6).toFixed(2).replace('.', ','),
           matchingCharge ? `"${matchingCharge.status}"` : 'Não Gerada'
         ];
       });
@@ -990,15 +990,15 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
       'Categoria',
       'Prestador Responsável',
       'Valor do Serviço (R$)',
-      'Taxa Comissão SM Express (%)',
-      'Comissão SM Express 30% (R$)',
+      'Taxa Margem SM Express (%)',
+      'Margem SM Express 20% (R$)',
       'Status da Execução',
       'Observações / Detalhes'
     ];
 
     const rows = allRealizedRequests.map(r => {
       const val = r.quotedPrice || 0;
-      const com = val * 0.30;
+      const com = val / 6;
       const addr = [r.street, r.number, r.neighborhood, `${r.city || 'Taubaté'}/${r.state || 'SP'}`].filter(Boolean).join(', ');
       const desc = Object.entries(r.details || {}).map(([k, v]) => `${k}: ${v}`).join('; ') || r.serviceTitle;
       return [
@@ -1015,7 +1015,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
         `"${r.serviceId}"`,
         `"${r.assignedProfessional || 'Pendente'}"`,
         val.toFixed(2).replace('.', ','),
-        '30%',
+        '20%',
         com.toFixed(2).replace('.', ','),
         `"${r.status}"`,
         `"${desc.replace(/"/g, '""')}"`
@@ -1111,7 +1111,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Extração e geração de relatórios de orçamentos, aceites de serviços, comissões de 30%, prestadores e auditoria completa.
+              Extração e geração de relatórios de orçamentos, aceites de serviços, margens de 20%, prestadores e auditoria completa.
             </p>
           </div>
         </div>
@@ -1218,7 +1218,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
           }`}
         >
           <DollarSign className="w-4 h-4" />
-          <span>3. Comissões (30%) ({charges.length})</span>
+          <span>3. Margens (20%) ({charges.length})</span>
         </button>
 
         <button
@@ -1487,7 +1487,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
               {selectedReportType === 'clientes_solicitacoes' && `Relatório de Clientes & Serviços Realizados (${clientsData.length} clientes, ${allRealizedRequests.length} serviços realizados)`}
               {selectedReportType === 'orcamentos' && `Relatório Detalhado de Orçamentos (${filteredQuotes.length} registros)`}
               {selectedReportType === 'aceites' && `Relatório de Aceites de Serviços & Contratos (${filteredAcceptances.length} registros)`}
-              {selectedReportType === 'comissoes' && `Relatório de Comissões e Faturamento 30% (${filteredCommissions.length} registros)`}
+              {selectedReportType === 'comissoes' && `Relatório de Margens e Faturamento 20% (${filteredCommissions.length} registros)`}
               {selectedReportType === 'prestadores' && `Relatório de Prestadores & Conformidade (${filteredProfessionals.length} registros)`}
               {selectedReportType === 'consolidado' && `Relatório Geral Consolidado de Auditoria (${requests.length} registros)`}
             </h3>
@@ -1821,7 +1821,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                                               <th className="py-2 px-3">Serviço Realizado</th>
                                               <th className="py-2 px-3">Prestador Designado</th>
                                               <th className="py-2 px-3 text-right">Valor Orçado</th>
-                                              <th className="py-2 px-3 text-right">Comissão 30%</th>
+                                              <th className="py-2 px-3 text-right">Margem 20%</th>
                                               <th className="py-2 px-3 text-center">Status</th>
                                               <th className="py-2 px-3">Local de Atendimento</th>
                                             </tr>
@@ -1832,7 +1832,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                                                 .filter(Boolean)
                                                 .join(', ');
                                               const val = r.quotedPrice || 0;
-                                              const com = val * 0.30;
+                                              const com = val / 6;
                                               const isRealized = ['concluido', 'em_execucao', 'aprovado', 'orcamento_aceito', 'avaliado'].includes(r.status);
 
                                               return (
@@ -1921,7 +1921,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                         <th className="py-3 px-4">Serviço / Especialidade</th>
                         <th className="py-3 px-4">Prestador Responsável</th>
                         <th className="py-3 px-4 text-right">Valor do Serviço</th>
-                        <th className="py-3 px-4 text-right">Comissão 30%</th>
+                        <th className="py-3 px-4 text-right">Margem 20%</th>
                         <th className="py-3 px-4 text-center">Status</th>
                         <th className="py-3 px-4 text-center">Ações</th>
                       </tr>
@@ -1929,7 +1929,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                     <tbody className="divide-y divide-slate-100">
                       {allRealizedRequests.map((r) => {
                         const val = r.quotedPrice || 0;
-                        const com = val * 0.30;
+                        const com = val / 6;
                         const addr = [r.street, r.number, r.neighborhood, `${r.city || 'Taubaté'}/${r.state || 'SP'}`]
                           .filter(Boolean)
                           .join(', ');
@@ -2143,14 +2143,14 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                     <th className="py-3 px-4">Prestador Parceiro</th>
                     <th className="py-3 px-4">Serviço Contratado</th>
                     <th className="py-3 px-4 text-right">Valor Total (R$)</th>
-                    <th className="py-3 px-4 text-right">Comissão SM (30%)</th>
+                    <th className="py-3 px-4 text-right">Margem SM (20%)</th>
                     <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4 text-center">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredAcceptances.map((a) => {
-                    const commission = (a.quotedPrice || 0) * 0.30;
+                    const commission = (a.quotedPrice || 0) / 6;
                     return (
                       <tr key={a.id} className={`hover:bg-slate-50/80 transition-colors ${selectedIds.has(a.id) ? 'bg-amber-100/40' : ''}`}>
                         <td className="py-3 px-3 text-center">
@@ -2220,8 +2220,8 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
             {filteredCommissions.length === 0 ? (
               <div className="p-12 text-center text-slate-400 space-y-2">
                 <DollarSign className="w-10 h-10 mx-auto text-slate-300" />
-                <p className="font-bold text-slate-600">Nenhuma comissão encontrada</p>
-                <p className="text-xs">As comissões de 30% são geradas automaticamente mediante aceite de propostas de serviço.</p>
+                <p className="font-bold text-slate-600">Nenhuma margem encontrada</p>
+                <p className="text-xs">As margens de 20% são geradas automaticamente mediante aceite de propostas de serviço.</p>
               </div>
             ) : (
               <table className="w-full text-left text-xs text-slate-700">
@@ -2241,7 +2241,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                     <th className="py-3 px-4">Prestador / Fornecedor</th>
                     <th className="py-3 px-4">Serviço / Pedido</th>
                     <th className="py-3 px-4 text-right">Valor Serviço</th>
-                    <th className="py-3 px-4 text-right">Comissão 30%</th>
+                    <th className="py-3 px-4 text-right">Margem 20%</th>
                     <th className="py-3 px-4 text-center">Status Pagamento</th>
                     <th className="py-3 px-4 text-center">NF-e / Cobrança</th>
                     <th className="py-3 px-4 text-center">Ações</th>
@@ -2345,7 +2345,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                     <th className="py-3 px-4">CPF / CNPJ</th>
                     <th className="py-3 px-4">Contato / Localidade</th>
                     <th className="py-3 px-4">Especialidades</th>
-                    <th className="py-3 px-4 text-center">Termo de Parceria (30%)</th>
+                    <th className="py-3 px-4 text-center">Termo de Parceria (20%)</th>
                     <th className="py-3 px-4 text-center">Documentos</th>
                     <th className="py-3 px-4 text-center">Homologação</th>
                     <th className="py-3 px-4 text-center">Ações</th>
@@ -2444,7 +2444,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                   <th className="py-3 px-4">Serviço</th>
                   <th className="py-3 px-4">Prestador Designado</th>
                   <th className="py-3 px-4 text-right">Valor Total (R$)</th>
-                  <th className="py-3 px-4 text-right">Comissão SM (30%)</th>
+                  <th className="py-3 px-4 text-right">Margem SM (20%)</th>
                   <th className="py-3 px-4 text-center">Status Operacional</th>
                   <th className="py-3 px-4 text-center">Ações</th>
                 </tr>
@@ -2452,7 +2452,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {requests.map((r) => {
                   const matchingCharge = charges.find(c => c.requestId === r.id);
-                  const commissionVal = matchingCharge ? matchingCharge.commissionValue : ((r.quotedPrice || 0) * 0.30);
+                  const commissionVal = matchingCharge ? matchingCharge.commissionValue : ((r.quotedPrice || 0) / 6);
                   return (
                     <tr key={r.id} className={`hover:bg-slate-50/80 transition-colors ${selectedIds.has(r.id) ? 'bg-amber-100/40' : ''}`}>
                       <td className="py-3 px-3 text-center">
@@ -2565,7 +2565,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                   {selectedReportType === 'clientes_solicitacoes' && 'Relatório de Clientes & Solicitações de Serviços Realizadas'}
                   {selectedReportType === 'orcamentos' && 'Relatório de Orçamentos e Propostas Emitidas'}
                   {selectedReportType === 'aceites' && 'Relatório de Aceites de Serviços e Contratos de Prestação'}
-                  {selectedReportType === 'comissoes' && 'Relatório Financeiro de Comissões (30%) e Faturamento'}
+                  {selectedReportType === 'comissoes' && 'Relatório Financeiro de Margens (20%) e Faturamento'}
                   {selectedReportType === 'prestadores' && 'Relatório de Prestadores Homologados & Compliance'}
                   {selectedReportType === 'consolidado' && 'Relatório Geral Consolidado de Atividades Operacionais'}
                 </h1>
@@ -2604,7 +2604,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                       <th className="p-2.5">Cliente / Prestador</th>
                       <th className="p-2.5">Serviço / Categoria</th>
                       <th className="p-2.5 text-right">Valor Serviço</th>
-                      <th className="p-2.5 text-right">Comissão 30%</th>
+                      <th className="p-2.5 text-right">Margem 20%</th>
                       <th className="p-2.5 text-center">Status</th>
                     </tr>
                   </thead>
@@ -2622,7 +2622,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                           <div className="text-[10px] text-slate-400 font-semibold">{r.assignedProfessional || 'Pendente'}</div>
                         </td>
                         <td className="p-2 text-right font-bold">{formatMoney(r.quotedPrice)}</td>
-                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((r.quotedPrice || 0) * 0.30)}</td>
+                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((r.quotedPrice || 0) / 6)}</td>
                         <td className="p-2 text-center uppercase text-[10px] font-bold">{r.status}</td>
                       </tr>
                     ))}
@@ -2634,7 +2634,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                         <td className="p-2 font-bold">{q.clientName}</td>
                         <td className="p-2">{q.serviceTitle} ({q.serviceId})</td>
                         <td className="p-2 text-right font-bold">{formatMoney(q.quotedPrice)}</td>
-                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((q.quotedPrice || 0) * 0.30)}</td>
+                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((q.quotedPrice || 0) / 6)}</td>
                         <td className="p-2 text-center uppercase text-[10px] font-bold">{q.status}</td>
                       </tr>
                     ))}
@@ -2646,7 +2646,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                         <td className="p-2 font-bold">{a.clientName} / {a.assignedProfessional}</td>
                         <td className="p-2">{a.serviceTitle}</td>
                         <td className="p-2 text-right font-bold">{formatMoney(a.quotedPrice)}</td>
-                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((a.quotedPrice || 0) * 0.30)}</td>
+                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((a.quotedPrice || 0) / 6)}</td>
                         <td className="p-2 text-center uppercase text-[10px] font-bold">{a.status}</td>
                       </tr>
                     ))}
@@ -2670,7 +2670,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                         <td className="p-2 font-bold">{p.fullName} ({p.cpfCnpj})</td>
                         <td className="p-2">{p.categories.join(', ')}</td>
                         <td className="p-2 text-right">—</td>
-                        <td className="p-2 text-right">{p.contractSigned ? 'Termo 30% OK' : 'Pendente'}</td>
+                        <td className="p-2 text-right">{p.contractSigned ? 'Termo 20% OK' : 'Pendente'}</td>
                         <td className="p-2 text-center uppercase text-[10px] font-bold">{p.status}</td>
                       </tr>
                     ))}
@@ -2682,7 +2682,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
                         <td className="p-2 font-bold">{r.clientName} / {r.assignedProfessional || 'Pendente'}</td>
                         <td className="p-2">{r.serviceTitle}</td>
                         <td className="p-2 text-right font-bold">{formatMoney(r.quotedPrice)}</td>
-                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((r.quotedPrice || 0) * 0.30)}</td>
+                        <td className="p-2 text-right font-black text-amber-700">{formatMoney((r.quotedPrice || 0) / 6)}</td>
                         <td className="p-2 text-center uppercase text-[10px] font-bold">{r.status}</td>
                       </tr>
                     ))}
@@ -2734,7 +2734,7 @@ export const AdminReportsCenter: React.FC<AdminReportsCenterProps> = ({
               <ul className="list-disc pl-4 space-y-1 text-slate-700">
                 <li>Todas as solicitações de serviço, orçamentos e agendamentos serão excluídos.</li>
                 <li>Todos os cadastros de clientes serão limpos da base.</li>
-                <li>Todas as cobranças de comissão de 30% serão zeradas.</li>
+                <li>Todas as cobranças de margem de 20% serão zeradas.</li>
                 <li><strong>Os 4 cartões de indicadores retornarão imediatamente a ZERO</strong> (0 clientes, 0 serviços, R$ 0,00 de volume, R$ 0,00 de ticket médio).</li>
                 <li>A conta oficial do administrador (suportesmservicos@gmail.com) e o catálogo de serviços serão preservados.</li>
               </ul>

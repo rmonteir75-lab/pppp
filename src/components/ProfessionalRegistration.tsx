@@ -37,7 +37,7 @@ import {
   Lock,
   PenTool
 } from 'lucide-react';
-import { ProfessionalProfile, ServiceDefinition, ServiceCategory, ServiceRate, DocumentItem, ServiceRequest, UserAccount } from '../types';
+import { ProfessionalProfile, ServiceDefinition, ServiceCategory, ServiceRate, DocumentItem, ServiceRequest, UserAccount, ProviderQuote } from '../types';
 import { compressImage } from '../utils/storage';
 import { ProfessionalDemandBoard } from './ProfessionalDemandBoard';
 import { DigitalContractModal } from './DigitalContractModal';
@@ -59,6 +59,7 @@ interface ProfessionalRegistrationProps {
     notes: string,
     scheduledDate?: string
   ) => void;
+  onSubmitProviderQuote?: (requestId: string, quote: ProviderQuote) => void;
   onNavigateToApp?: () => void;
   initialTab?: 'demandas' | 'cadastro' | 'status';
   onOpenQuickRegister?: () => void;
@@ -72,6 +73,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
   onOpenAuth,
   onRegisterProfessional,
   onSendQuote,
+  onSubmitProviderQuote,
   onNavigateToApp,
   initialTab = 'demandas',
   onOpenQuickRegister
@@ -112,9 +114,9 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
   const [additionalDocs, setAdditionalDocs] = useState<DocumentItem[]>([]);
   const [newDocCategory, setNewDocCategory] = useState<DocumentItem['type']>('comprovante_endereco');
 
-  // Terms & Digital Contract Agreement (30% commission & default boleto)
+  // Terms & Digital Contract Agreement (20% commission & default boleto)
   const [agreeTerms, setAgreeTerms] = useState(false);
-  const [agreeCommission30, setAgreeCommission30] = useState(false);
+  const [agreeMargin20, setAgreeCommission30] = useState(false);
   const [agreeBoletoClause, setAgreeBoletoClause] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
   
@@ -500,13 +502,13 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
       newErrors.photo = 'É obrigatório anexar uma foto de perfil nítida.';
     }
 
-    // Termos de Uso e Contrato de 30%
+    // Termos de Uso e Contrato de 20%
     if (!agreeTerms) {
       newErrors.agreeTerms = 'Você deve declarar que as informações enviadas são autênticas.';
     }
 
-    if (!agreeCommission30) {
-      newErrors.agreeCommission30 = 'É obrigatório aceitar o repasse de 30% da comissão por serviço realizado.';
+    if (!agreeMargin20) {
+      newErrors.agreeMargin20 = 'É obrigatório aceitar a margem de 20% da comissão por serviço realizado.';
     }
 
     if (!agreeBoletoClause) {
@@ -548,7 +550,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
       document: true,
       photo: true,
       agreeTerms: true,
-      agreeCommission30: true,
+      agreeMargin20: true,
       agreeBoletoClause: true,
       signature: true
     });
@@ -717,6 +719,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
             currentUser={currentUser}
             onOpenAuth={onOpenAuth}
             onSwitchToRegister={() => setActiveTab('cadastro')}
+            onSubmitProviderQuote={onSubmitProviderQuote}
             onSendQuote={(reqId, price, hours, prof, notes, schedDate) => {
               if (onSendQuote) {
                 onSendQuote(reqId, price, hours, prof, notes, schedDate);
@@ -763,7 +766,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
                     </p>
                     <p className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                      <span><strong>Contrato Digital:</strong> <span className="text-emerald-300 font-semibold">Assinado com Repasse de 30% e Boleto</span></span>
+                      <span><strong>Contrato Digital:</strong> <span className="text-emerald-300 font-semibold">Assinado com Margem de 20% e Boleto</span></span>
                     </p>
                     <p className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-blue-400"></span>
@@ -1536,7 +1539,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
 
                 </div>
 
-                {/* Section 6: Contrato Digital de Parceria (30% Repasse & Autorização de Boleto) */}
+                {/* Section 6: Contrato Digital de Parceria (20% Repasse & Autorização de Boleto) */}
                 <div id="field-agreeTerms" className="space-y-5 pt-6 border-t border-slate-800">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
@@ -1581,10 +1584,10 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
                       <div className="p-3.5 bg-slate-900/90 rounded-xl border border-amber-400/30 space-y-1.5">
                         <div className="flex items-center gap-2 font-black text-amber-400">
                           <DollarSign className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                          <span>1. Repasse da Comissão de 30%</span>
+                          <span>1. Repasse da Margem de 20%</span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          O prestador compromete-se a repassar à conta da <strong>SM Express o percentual de 30%</strong> sobre o valor bruto de cada serviço realizado através da plataforma, com prazo limite de até <strong>3 (três) dias úteis</strong> após a realização ou confirmação do chamado.
+                          O prestador compromete-se a repassar à conta da <strong>SM Express a margem de 20%</strong> sobre o valor que informa querer receber em cada serviço (preço ao cliente = valor do prestador × 1,20) realizado através da plataforma, com prazo limite de até <strong>3 (três) dias úteis</strong> após a realização ou confirmação do chamado.
                         </p>
                       </div>
 
@@ -1594,7 +1597,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
                           <span>2. Cláusula de Cobrança e Boleto Bancário</span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">
-                          Em caso de não repasse da comissão de 30% no prazo estipulado, o aplicativo está <strong>expressamente autorizado a emitir Boleto Bancário e Nota Fiscal</strong> de intermediação com juros de 1% a.m., multa de 2% e correção monetária, além do bloqueio da conta.
+                          Em caso de não repasse da margem de 20% no prazo estipulado, o aplicativo está <strong>expressamente autorizado a emitir Boleto Bancário e Nota Fiscal</strong> de intermediação com juros de 1% a.m., multa de 2% e correção monetária, além do bloqueio da conta.
                         </p>
                       </div>
                     </div>
@@ -1620,34 +1623,34 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
 
                   {/* Mandatory Checkboxes */}
                   <div className="space-y-2.5 pt-2">
-                    {/* Checkbox 1: 30% Commission */}
-                    <div id="field-agreeCommission30">
+                    {/* Checkbox 1: 20% Commission */}
+                    <div id="field-agreeMargin20">
                       <label className={`flex items-start gap-3 cursor-pointer select-none p-3.5 rounded-2xl border transition-all ${
-                        agreeCommission30 
+                        agreeMargin20 
                           ? 'bg-amber-400/10 border-amber-400/50 text-slate-200' 
                           : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}>
                         <input
                           type="checkbox"
-                          checked={agreeCommission30}
+                          checked={agreeMargin20}
                           onChange={(e) => {
                             setAgreeCommission30(e.target.checked);
-                            if (errors.agreeCommission30) setErrors(prev => ({ ...prev, agreeCommission30: '' }));
+                            if (errors.agreeMargin20) setErrors(prev => ({ ...prev, agreeMargin20: '' }));
                           }}
                           className="mt-1 w-4 h-4 rounded border-slate-700 bg-slate-900 text-amber-400 focus:ring-amber-400 accent-amber-400 flex-shrink-0"
                         />
                         <div className="text-xs leading-relaxed">
                           <span className="font-bold text-amber-300 block">
-                            ✓ Declaro e concordo que todo serviço realizado 30% será repassado para a conta do app SM Express em até 3 dias úteis.
+                            ✓ Declaro e concordo que em todo serviço a SM Express acrescenta margem de 20% sobre o meu valor (ex.: recebo R$ 250, cliente paga R$ 300) e devo pagar essa margem à SM Express em até 3 dias úteis.
                           </span>
                           <span className="text-[11px] text-slate-400">
-                            Reconheço que a comissão remunera a intermediação de tecnologia, segurança jurídica e captação de clientes.
+                            Reconheço que a margem remunera a intermediação de tecnologia, segurança jurídica e captação de clientes.
                           </span>
                         </div>
                       </label>
-                      {errors.agreeCommission30 && (
+                      {errors.agreeMargin20 && (
                         <p className="text-[11px] text-red-400 font-semibold flex items-center gap-1 mt-1">
-                          <AlertCircle className="w-3.5 h-3.5" /> {errors.agreeCommission30}
+                          <AlertCircle className="w-3.5 h-3.5" /> {errors.agreeMargin20}
                         </p>
                       )}
                     </div>
@@ -1670,7 +1673,7 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
                         />
                         <div className="text-xs leading-relaxed">
                           <span className="font-bold text-red-300 block">
-                            ✓ Autorizo a emissão de Boleto Bancário e Nota Fiscal caso eu não pague a comissão de 30%.
+                            ✓ Autorizo a emissão de Boleto Bancário e Nota Fiscal caso eu não pague a margem de 20%.
                           </span>
                           <span className="text-[11px] text-slate-400">
                             Caso o repasse não seja quitado no prazo, autorizo a emissão automática de título de cobrança bancária acrescido de encargos moratórios.
@@ -1849,12 +1852,12 @@ export const ProfessionalRegistration: React.FC<ProfessionalRegistrationProps> =
                       Contrato Digital de Parceria & Monetização:
                     </span>
                     <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-                      <Check className="w-3 h-3" /> Repasse 30% & Boleto Assinado
+                      <Check className="w-3 h-3" /> Repasse 20% & Boleto Assinado
                     </span>
                   </div>
 
                   <p className="text-[11px] text-slate-300">
-                    O prestador possui termo de adesão com repasse de 30% em até 3 dias úteis e autorização de emissão de Boleto Bancário e NFS-e em caso de inadimplência.
+                    O prestador possui termo de adesão com margem de 20% em até 3 dias úteis e autorização de emissão de Boleto Bancário e NFS-e em caso de inadimplência.
                   </p>
 
                   <div className="pt-1">

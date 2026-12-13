@@ -139,10 +139,11 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
   const getStatusBadge = (status: ServiceRequest['status']) => {
     switch (status) {
       case 'pendente_orcamento':
+      case 'aguardando_orcamentos':
         return (
           <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-2.5 py-1 rounded-full">
             <Clock className="w-3.5 h-3.5 text-amber-700 animate-spin" />
-            Analisando Orçamento
+            Buscando prestadores e orçamentos
           </span>
         );
       case 'orcamento_recebido':
@@ -153,6 +154,8 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
           </span>
         );
       case 'aprovado':
+      case 'agendado':
+      case 'confirmado':
         return (
           <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold px-2.5 py-1 rounded-full">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
@@ -403,7 +406,7 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                       {req.quotedPrice !== undefined && (
                         <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-3.5 space-y-2 shadow-sm">
                           <div className="flex justify-between items-center flex-wrap gap-1">
-                            <span className="text-xs font-black text-amber-900 uppercase">Orçamento do Profissional</span>
+                            <span className="text-xs font-black text-amber-900 uppercase">Orçamento SM Express</span>
                             <span className="text-lg sm:text-xl font-black text-amber-800">
                               R$ {req.quotedPrice.toFixed(2).replace('.', ',')}
                             </span>
@@ -417,7 +420,7 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
 
                           {req.assignedProfessional && (
                             <p className="text-slate-700 text-[11px]">
-                              👤 <strong>Profissional Responsável:</strong> {req.assignedProfessional}
+                              👤 <strong>Quem vai atender:</strong> {req.assignedProfessional.split(' ')[0]} (prestador parceiro SM Express)
                             </p>
                           )}
 
@@ -497,7 +500,7 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                         </button>
                       )}
 
-                      {(req.status === 'aprovado' || req.status === 'em_execucao' || req.status === 'concluido') && !req.rating && (
+                      {(['aprovado','agendado','confirmado','em_execucao','concluido'].includes(req.status)) && !req.rating && (
                         <button
                           id={`review-btn-${req.id}`}
                           onClick={() => onOpenReviewModal(req)}

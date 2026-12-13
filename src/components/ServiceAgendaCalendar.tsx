@@ -116,7 +116,7 @@ export const ServiceAgendaCalendar: React.FC<ServiceAgendaCalendarProps> = ({
   const filteredAgendaRequests = useMemo(() => {
     return requests.filter(req => {
       // Must be an active, approved, in-execution or completed service, or any request with date
-      const isRelevant = ['aprovado', 'em_execucao', 'concluido', 'orcamento_recebido', 'pendente_orcamento'].includes(req.status);
+      const isRelevant = ['aprovado', 'agendado', 'confirmado', 'em_execucao', 'concluido', 'orcamento_recebido', 'pendente_orcamento', 'aguardando_orcamentos'].includes(req.status);
       if (!isRelevant) return false;
 
       const matchSearch = 

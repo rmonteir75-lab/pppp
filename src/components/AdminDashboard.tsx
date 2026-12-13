@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { compressImage } from '../utils/storage';
 import { AdminReportsCenter } from './AdminReportsCenter';
+import { IntermediationPanel } from './IntermediationPanel';
 import { AdminNotificationCenter } from './AdminNotificationCenter';
 import { 
   ShieldCheck, 
@@ -41,7 +42,8 @@ import {
   FileSpreadsheet,
   FileCheck,
   DollarSign,
-  Sparkles
+  Sparkles,
+  ClipboardList
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -59,6 +61,9 @@ interface AdminDashboardProps {
   gatewaySettings?: any;
   services?: ServiceDefinition[];
   onSendQuote?: any;
+  onSelectQuote?: any;
+  onProviderConfirmation?: any;
+  onMarkReminded?: any;
   onUpdateStatus?: any;
   onApproveProfessional?: any;
   onDeleteProfessional?: any;
@@ -95,9 +100,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onBatchDeleteUsers,
   onBatchDeleteCharges,
   onBatchDeleteProfessionals,
+  onSelectQuote,
+  onProviderConfirmation,
+  onMarkReminded,
+  onUpdateStatus,
 }) => {
   // Admin Main Navigation Section: 'relatorios' | 'usuarios' | 'notificacoes'
-  const [adminTab, setAdminTab] = useState<'relatorios' | 'usuarios' | 'notificacoes'>('relatorios');
+  const [adminTab, setAdminTab] = useState<'intermediacao' | 'relatorios' | 'usuarios' | 'notificacoes'>('intermediacao');
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
 
   // Search & Filter State
@@ -516,6 +525,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex bg-slate-900/90 border border-slate-800 rounded-2xl p-1.5 shadow-xl gap-1.5 w-full sm:w-auto">
           <button
+            onClick={() => setAdminTab('intermediacao')}
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black transition-all ${
+              adminTab === 'intermediacao'
+                ? 'bg-amber-400 text-slate-950 shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>Intermediação & Pedidos</span>
+          </button>
+
+          <button
             onClick={() => setAdminTab('relatorios')}
             className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black transition-all ${
               adminTab === 'relatorios'
@@ -564,6 +585,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
         )}
       </div>
+
+      {adminTab === 'intermediacao' && (
+        <IntermediationPanel
+          requests={requests}
+          professionals={professionals}
+          charges={charges}
+          onSelectQuote={onSelectQuote}
+          onProviderConfirmation={onProviderConfirmation}
+          onMarkReminded={onMarkReminded}
+          onUpdateStatus={onUpdateStatus}
+        />
+      )}
 
       {/* VIEW: CENTRAL DE RELATÓRIOS & EXPORTAÇÕES */}
       {adminTab === 'relatorios' && (

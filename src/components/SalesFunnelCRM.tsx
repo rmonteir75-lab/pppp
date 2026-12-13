@@ -78,7 +78,7 @@ export const SalesFunnelCRM: React.FC<SalesFunnelCRMProps> = ({
       badgeBg: 'bg-blue-100 text-blue-800 border-blue-200',
       borderColor: 'border-blue-300',
       iconColor: 'text-blue-600',
-      matchesStatus: (s) => s === 'pendente_orcamento',
+      matchesStatus: (s) => ['pendente_orcamento','aguardando_orcamentos'].includes(s),
       targetStatus: 'pendente_orcamento'
     },
     {
@@ -158,7 +158,7 @@ export const SalesFunnelCRM: React.FC<SalesFunnelCRMProps> = ({
   // Funnel Analytics & KPIs
   const metrics = useMemo(() => {
     const total = requests.length;
-    const novosLeads = requests.filter(r => r.status === 'pendente_orcamento').length;
+    const novosLeads = requests.filter(r => ['pendente_orcamento','aguardando_orcamentos'].includes(r.status)).length;
     const propostasEnviadas = requests.filter(r => r.status === 'orcamento_recebido').length;
     const aprovados = requests.filter(r => r.status === 'aprovado' || r.status === 'em_execucao').length;
     const concluidos = requests.filter(r => r.status === 'concluido' || r.status === 'avaliado').length;
@@ -469,7 +469,7 @@ export const SalesFunnelCRM: React.FC<SalesFunnelCRMProps> = ({
                         {/* Stage Progression Actions */}
                         <div className="pt-1.5 border-t border-slate-100 flex flex-col gap-1.5">
                           {/* Quick Action 1: Enviar/Editar Orçamento */}
-                          {req.status === 'pendente_orcamento' && (
+                          {['pendente_orcamento','aguardando_orcamentos'].includes(req.status) && (
                             <button
                               onClick={() => onOpenQuoteForm(req)}
                               className="w-full py-1.5 bg-[#001838] hover:bg-[#022452] text-amber-400 font-bold text-[11px] rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5"
@@ -602,7 +602,7 @@ export const SalesFunnelCRM: React.FC<SalesFunnelCRMProps> = ({
                       </td>
                       <td className="p-3.5">
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-black ${
-                          req.status === 'pendente_orcamento' ? 'bg-blue-100 text-blue-800' :
+                          ['pendente_orcamento','aguardando_orcamentos'].includes(req.status) ? 'bg-blue-100 text-blue-800' :
                           req.status === 'orcamento_recebido' ? 'bg-amber-100 text-amber-900' :
                           req.status === 'aprovado' ? 'bg-indigo-100 text-indigo-900' :
                           req.status === 'em_execucao' ? 'bg-sky-100 text-sky-900' :

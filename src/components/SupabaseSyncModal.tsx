@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS service_requests (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- Table: commission_charges (30% Repasse)
+-- Table: commission_charges (20% Repasse)
 CREATE TABLE IF NOT EXISTS commission_charges (
     id VARCHAR(64) PRIMARY KEY,
     request_id VARCHAR(64) REFERENCES service_requests(id) ON DELETE CASCADE,
@@ -305,7 +305,7 @@ ON CONFLICT (email) DO NOTHING;`;
                       <li>✓ users</li>
                       <li>✓ professional_profiles</li>
                       <li>✓ service_requests</li>
-                      <li>✓ commission_charges (30%)</li>
+                      <li>✓ commission_charges (20%)</li>
                       <li>✓ payment_gateway_settings</li>
                       <li>✓ service_reviews</li>
                     </ul>
