@@ -136,9 +136,9 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     const saved = safeGetItem<UserAccount | null>('smexpress_current_user', null);
     if (saved && typeof saved === 'object' && saved.id) {
-      if (saved.email === 'rmonteir75@gmail.com' || saved.id === 'USR-ADM-001' || saved.email === 'suportesmservicos@gmail.com') {
-        return { ...saved, email: 'suportesmservicos@gmail.com', password: '2026Smexpress*' };
-      }
+      // Admin só entra com sessão real do Supabase (link por e-mail/senha);
+      // login de admin salvo no aparelho não é mais aceito.
+      if (saved.role === 'admin') return null;
       return saved;
     }
     return null;
@@ -270,6 +270,8 @@ export default function App() {
   // Load from Supabase on mount if configured with non-destructive merge
   const loadDataFromSupabase = async () => {
     if (!isSupabaseConfigured) return;
+    // Tabelas fechadas: só o administrador autenticado lê a base inteira.
+    if (!(await supabaseService.getAdminSessionEmail())) return;
     try {
       const [remoteReqs, remoteProfs, remoteCharges, remoteUsers, remoteSettings] = await Promise.all([
         supabaseService.getServiceRequests(),
@@ -290,8 +292,32 @@ export default function App() {
   };
 
   useEffect(() => {
-    loadDataFromSupabase();
+    // Retorno do link de acesso do admin / sessão já aberta: entra e carrega.
+    (async () => {
+      const adminEmail = await supabaseService.getAdminSessionEmail();
+      if (adminEmail) {
+        setCurrentUser(prev => prev?.role === 'admin' ? prev : {
+          id: 'USR-ADM-001', name: 'Administrador SM Express', email: adminEmail,
+          phone: '(12) 99160-1322', role: 'admin', city: 'Taubaté', state: 'SP',
+          status: 'ativo', createdAt: new Date().toISOString()
+        } as UserAccount);
+        setCurrentView('admin');
+      }
+      loadDataFromSupabase();
+    })();
   }, []);
+
+  // Mural do prestador: busca sanitizada por WhatsApp (sem contato do cliente).
+  useEffect(() => {
+    if (currentUser?.role !== 'profissional' || !currentUser.phone) return;
+    let cancelled = false;
+    supabaseService.getProviderBoard(currentUser.phone).then(board => {
+      if (cancelled || !board) return;
+      setProfessionals(prev => mergeProfessionalsList(prev, [board.professional]));
+      if (board.requests.length > 0) setRequests(prev => mergeRequestsList(prev, board.requests));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUser?.id, currentUser?.role, currentUser?.phone]);
 
   // View navigation with proper access control
   const handleViewChange = (requestedView: 'client' | 'admin' | 'professional') => {
@@ -321,6 +347,7 @@ export default function App() {
     showToast(`Bem-vindo de volta, ${user.name}!`, 'success');
     if (user.role === 'admin') {
       setCurrentView('admin');
+      loadDataFromSupabase();
     } else if (user.role === 'profissional') {
       setCurrentView('professional');
     } else {
@@ -350,7 +377,7 @@ export default function App() {
         experienceYears: '1',
         hasVehicle: true,
         hasOwnTools: true,
-        status: 'aprovado',
+        status: 'pendente_aprovacao',
         rating: 5.0,
         completedJobs: 0,
         createdAt: new Date().toISOString(),
@@ -400,9 +427,11 @@ export default function App() {
 
       setRequests(prev => mergeRequestsList(prev, [completedReq]));
       setClientTab('pedidos');
-      supabaseService.upsertServiceRequest(completedReq).catch(() => {});
+      supabaseService.submitServiceRequestChecked(completedReq).then(result => {
+        if (!result.ok) showToast(`Seu pedido ${completedReq.id} NÃO foi gravado (${result.error || 'erro'}). Chame a SM Express no WhatsApp (12) 99160-1322.`, 'error');
+      });
       setPendingRequestDraft(null);
-      showToast(`Pedido de orçamento ${completedReq.id} enviado com sucesso!`, 'success');
+      showToast(`Pedido de orçamento ${completedReq.id} enviado!`, 'success');
     }
 
     setForceRegisterInAuth(false);
@@ -454,6 +483,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    supabaseService.signOutSupabase();
     setCurrentUser(null);
     setCurrentView('client');
     setClientTab('solicitar');
@@ -584,7 +614,7 @@ export default function App() {
     setRequests(prev => mergeRequestsList(prev, [newRequest]));
     setClientTab('pedidos'); // Automatically switch to orders tracking
     // Nunca fingir sucesso: se o banco recusar, avisar o cliente na hora.
-    const result = await supabaseService.upsertServiceRequestChecked(newRequest);
+    const result = await supabaseService.submitServiceRequestChecked(newRequest);
     if (result.ok) {
       showToast(`Solicitação #${newRequest.id} recebida e gravada! A SM Express já foi avisada.`, 'success');
     } else {
@@ -634,7 +664,6 @@ export default function App() {
       email: createdProf.email || `fornecedor.${profId.toLowerCase()}@smexpress.com`,
       phone: createdProf.phone,
       role: 'profissional',
-      password: cleanDigits.slice(0, 8) || 'Smexpress123*',
       cpfCnpj: createdProf.cpfCnpj,
       cep: createdProf.cep,
       neighborhood: createdProf.neighborhood,
@@ -698,13 +727,25 @@ export default function App() {
   };
 
   // Prestador orça para a plataforma: informa quanto quer receber.
-  const handleSubmitProviderQuote = (requestId: string, quote: ProviderQuote) => {
+  const handleSubmitProviderQuote = async (requestId: string, quote: ProviderQuote) => {
     const target = requests.find(r => r.id === requestId);
     if (!target) return;
+    if (currentUser?.role !== 'admin') {
+      // Prestador grava pela RPC validada pelo WhatsApp aprovado; erro aparece.
+      const result = await supabaseService.submitProviderQuoteRpc(currentUser?.phone || '', requestId, {
+        providerAmount: quote.providerAmount, estimatedHours: quote.estimatedHours,
+        availability: quote.availability, notes: quote.notes
+      });
+      if (!result.ok) {
+        showToast(`Sua proposta NÃO foi gravada (${result.error || 'erro desconhecido'}). Confira se seu cadastro já foi aprovado pela SM Express ou chame no WhatsApp (12) 99160-1322.`, 'error');
+        return;
+      }
+    }
     const quotes = [...(target.quotes || []).filter(q => q.professionalId !== quote.professionalId), quote];
     const updated = pushHistory({ ...target, quotes, status: 'aguardando_orcamentos' as RequestStatus },
       `Proposta recebida de ${quote.professionalName}: prestador ${quote.providerAmount.toFixed(2)} / cliente ${quote.clientPrice.toFixed(2)}`, 'prestador');
-    persistRequest(updated);
+    if (currentUser?.role === 'admin') persistRequest(updated);
+    else setRequests(prev => prev.map(r => r.id === updated.id ? updated : r));
     showToast('Proposta enviada para a SM Express. O cliente recebe o orçamento pela plataforma, sem contato direto.', 'success');
   };
 

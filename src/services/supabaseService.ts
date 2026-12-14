@@ -10,6 +10,12 @@ import {
 
 export interface SaveResult { ok: boolean; error?: string }
 
+// Fechamento do banco (13/12/2026): público só envia (INSERT/RPC);
+// leitura/alteração das tabelas exige sessão Supabase do administrador.
+export const ADMIN_EMAILS = ['suportesmservicos@gmail.com', 'rmonteir75@gmail.com'];
+export const isAdminEmail = (email?: string | null) =>
+  Boolean(email && ADMIN_EMAILS.includes(email.trim().toLowerCase()));
+
 const saveError = (e: unknown): SaveResult => ({
   ok: false,
   error: e instanceof Error ? e.message : (e as any)?.message || 'Erro desconhecido ao gravar no banco de dados.'
@@ -133,6 +139,35 @@ export const supabaseService = {
     }
   },
 
+  // Pedido novo do cliente (sem login): INSERT apenas, nunca upsert.
+  async submitServiceRequestChecked(req: ServiceRequest): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    try {
+      const payload = {
+        id: req.id,
+        client_name: req.clientName,
+        phone: req.clientPhone,
+        whatsapp: req.clientEmail,
+        address: `${req.street || ''} ${req.number || ''} ${req.neighborhood || ''}`.trim() || req.street,
+        city: req.city,
+        state: req.state,
+        category_id: req.serviceId,
+        category_title: req.serviceTitle,
+        description: Object.entries(req.details || {}).map(([k, v]) => `${k}: ${v}`).join(' | ') || req.serviceTitle,
+        status: 'aguardando_orcamentos',
+        scheduled_date: req.scheduledDate || req.desiredDate,
+        margin_percent: 20,
+        provider_quotes: [],
+        history: req.history || []
+      };
+      const { error } = await supabase.from('service_requests').insert(payload);
+      if (error) throw error;
+      return { ok: true };
+    } catch (e) {
+      return saveError(e);
+    }
+  },
+
   async deleteServiceRequest(id: string): Promise<boolean> {
     if (!supabase || !isSupabaseConfigured) return false;
     try {
@@ -219,8 +254,15 @@ export const supabaseService = {
         completed_services: prof.completedJobs
       };
 
-      const { error } = await supabase.from('professional_profiles').upsert(payload);
-      if (error) throw error;
+      const adminEmail = await this.getAdminSessionEmail();
+      if (adminEmail) {
+        const { error } = await supabase.from('professional_profiles').upsert(payload);
+        if (error) throw error;
+      } else {
+        // Público: RPC que grava só cadastro pendente e nunca aprova ninguém.
+        const { error } = await supabase.rpc('submit_professional_profile', { p: payload });
+        if (error) throw error;
+      }
       return { ok: true };
     } catch (e) {
       return saveError(e);
@@ -386,6 +428,7 @@ export const supabaseService = {
 
   async upsertUser(user: UserAccount): Promise<boolean> {
     if (!supabase || !isSupabaseConfigured) return false;
+    if (!(await this.getAdminSessionEmail())) return false; // tabela users é só do admin
     try {
       const payload = {
         id: user.id,
@@ -517,11 +560,81 @@ export const supabaseService = {
         comment: review.comment,
         created_at: review.createdAt
       };
-      const { error } = await supabase.from('service_reviews').upsert(payload);
+      const { error } = await supabase.from('service_reviews').insert(payload);
       if (error) throw error;
       return true;
     } catch {
       return false;
     }
+  },
+  // --- ADMIN AUTH (Supabase) ---
+  async getAdminSessionEmail(): Promise<string | null> {
+    if (!supabase || !isSupabaseConfigured) return null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const email = data.session?.user?.email;
+      return isAdminEmail(email) ? (email as string) : null;
+    } catch { return null; }
+  },
+
+  async signInAdminWithPassword(email: string, password: string): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    if (!isAdminEmail(email)) return { ok: false, error: 'Este e-mail não é de administrador da SM Express.' };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    return error ? { ok: false, error: 'E-mail ou senha do administrador incorretos. Use o link de acesso por e-mail abaixo.' } : { ok: true };
+  },
+
+  async sendAdminMagicLink(email: string): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    if (!isAdminEmail(email)) return { ok: false, error: 'Este e-mail não é de administrador da SM Express.' };
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: window.location.origin, shouldCreateUser: true }
+    });
+    return error ? { ok: false, error: `Não foi possível enviar o link: ${error.message}` } : { ok: true };
+  },
+
+  async signOutSupabase(): Promise<void> {
+    try { await supabase?.auth.signOut(); } catch { /* sessão local já encerrada */ }
+  },
+
+  // --- MURAL DO PRESTADOR (RPC sanitizada, sem contato do cliente) ---
+  async getProviderBoard(whatsapp: string): Promise<{ professional: ProfessionalProfile; requests: ServiceRequest[] } | null> {
+    if (!supabase || !isSupabaseConfigured || !whatsapp) return null;
+    const { data, error } = await supabase.rpc('get_provider_board', { p_whatsapp: whatsapp });
+    if (error || !data) return null;
+    const prof = (data as any).professional || {};
+    const professional: ProfessionalProfile = {
+      id: prof.id, fullName: prof.full_name || '', cpfCnpj: '', phone: prof.phone || whatsapp,
+      email: '', city: prof.city || 'Taubaté', state: 'SP',
+      categories: (prof.categories || []) as ServiceCategory[],
+      experienceYears: '1', hasVehicle: true, hasOwnTools: true,
+      status: prof.status || 'aprovado', rating: Number(prof.rating) || 5,
+      completedJobs: prof.completed_jobs || 0, createdAt: new Date().toISOString()
+    };
+    const requests: ServiceRequest[] = ((data as any).requests || []).map((item: any) => ({
+      id: item.id,
+      serviceId: (item.category_id || 'outros_servicos') as ServiceCategory,
+      serviceTitle: item.category_title || 'Serviço',
+      clientName: '', clientPhone: '', clientEmail: '',
+      details: item.description ? { Descrição: item.description } : {},
+      desiredDate: item.scheduled_date || item.created_at,
+      street: '', number: '', neighborhood: item.neighborhood || '',
+      city: item.city || 'Taubaté', state: item.state || 'SP',
+      status: item.status || 'aguardando_orcamentos',
+      createdAt: item.created_at || new Date().toISOString(),
+      quotes: Array.isArray(item.provider_quotes) ? item.provider_quotes : []
+    }));
+    return { professional, requests };
+  },
+
+  async submitProviderQuoteRpc(whatsapp: string, requestId: string, quote: {
+    providerAmount: number; estimatedHours?: string; availability?: string; notes?: string;
+  }): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    const { error } = await supabase.rpc('submit_provider_quote', {
+      p_whatsapp: whatsapp, p_request_id: requestId, p_quote: quote
+    });
+    return error ? { ok: false, error: error.message } : { ok: true };
   }
 };

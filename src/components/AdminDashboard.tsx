@@ -434,7 +434,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           email: p.email || `fornecedor.${p.id.toLowerCase()}@smexpress.com`,
           phone: p.phone,
           role: 'profissional',
-          password: p.cpfCnpj ? p.cpfCnpj.replace(/\D/g, '').slice(0, 8) || 'Smexpress123*' : 'Smexpress123*',
           cpfCnpj: p.cpfCnpj,
           cep: p.cep,
           neighborhood: p.neighborhood,

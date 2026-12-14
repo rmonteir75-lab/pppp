@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { UserAccount, UserRole } from '../types';
 import { compressImage } from '../utils/storage';
+import { supabaseService } from '../services/supabaseService';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -356,135 +357,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     onClose();
   };
 
-  // Quick Master Admin Login
-  const handleQuickMasterAdminLogin = () => {
-    setAdminError('');
-    let adminUser = users.find(u => u.email.toLowerCase() === 'suportesmservicos@gmail.com' || u.email.toLowerCase() === 'rmonteir75@gmail.com');
-    if (!adminUser) {
-      adminUser = users.find(u => u.role === 'admin');
-    }
-    
-    if (adminUser) {
-      const updated = { 
-        ...adminUser, 
-        email: 'suportesmservicos@gmail.com', // Garantir e-mail oficial atualizado
-        lastAccess: new Date().toISOString() 
-      };
-      if (onUpdateUser) onUpdateUser(updated);
-      setAdminSuccess('Acesso ADM Master autorizado com sucesso! Redirecionando...');
-      setTimeout(() => {
-        onLogin(updated);
-        onClose();
-      }, 500);
+  // Admin entra com sessão real do Supabase: link por e-mail ou senha
+  // cadastrada no Supabase. Sem senha fixa no código do site.
+  const handleSendAdminMagicLink = async () => {
+    setAdminError(''); setAdminSuccess('');
+    const email = (adminEmail.trim() || 'suportesmservicos@gmail.com').toLowerCase();
+    const result = await supabaseService.sendAdminMagicLink(email);
+    if (result.ok) {
+      setAdminSuccess(`Link de acesso enviado para ${email}. Abra o e-mail neste aparelho e toque no link para entrar no painel.`);
     } else {
-      // Fallback create default admin
-      const fallbackAdmin: UserAccount = {
-        id: 'USR-ADM-001',
-        name: 'Administrador SM Express',
-        email: 'suportesmservicos@gmail.com',
-        phone: '(12) 99160-1322',
-        role: 'admin',
-        password: '2026Smexpress*',
-        cpfCnpj: '54.892.311/0001-90',
-        rg: '',
-        birthDate: '1980-01-01',
-        gender: 'outro',
-        cep: '12010-000',
-        street: 'Avenida Tiradentes',
-        number: '500',
-        complement: 'Sala 402',
-        neighborhood: 'Centro',
-        city: 'Taubaté',
-        state: 'SP',
-        status: 'ativo',
-        isCompleteRegistration: true,
-        notes: 'Conta Oficial do Administrador do Sistema SM Express.',
-        totalRequests: 0,
-        totalSpent: 0,
-        lastAccess: new Date().toISOString(),
-        avatarUrl: '',
-        createdAt: new Date().toISOString()
-      };
-      onRegister(fallbackAdmin);
-      onLogin(fallbackAdmin);
-      onClose();
+      setAdminError(result.error || 'Não foi possível enviar o link de acesso.');
     }
   };
 
-  const handleAdminLoginSubmit = (e: React.FormEvent) => {
+  const handleAdminLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAdminError('');
-    setAdminSuccess('');
-
+    setAdminError(''); setAdminSuccess('');
     const cleanEmail = adminEmail.trim().toLowerCase();
-    let foundAdmin = users.find(u => u.email.toLowerCase() === cleanEmail);
-
-    // Fallback if master admin is logging in but not yet in state
-    if (!foundAdmin && (cleanEmail === 'suportesmservicos@gmail.com' || cleanEmail === 'rmonteir75@gmail.com') && (adminPassword === '2026Smexpress*' || adminPassword === 'Rmonte14*')) {
-      const defaultMaster: UserAccount = {
-        id: 'USR-ADM-001',
-        name: 'Administrador SM Express',
-        email: 'suportesmservicos@gmail.com',
-        phone: '(12) 99160-1322',
-        role: 'admin',
-        password: '2026Smexpress*',
-        cpfCnpj: '54.892.311/0001-90',
-        rg: '',
-        birthDate: '1980-01-01',
-        gender: 'outro',
-        cep: '12010-000',
-        street: 'Avenida Tiradentes',
-        number: '500',
-        complement: 'Sala 402',
-        neighborhood: 'Centro',
-        city: 'Taubaté',
-        state: 'SP',
-        status: 'ativo',
-        isCompleteRegistration: true,
-        notes: 'Conta Oficial do Administrador do Sistema SM Express.',
-        totalRequests: 0,
-        totalSpent: 0,
-        lastAccess: new Date().toISOString(),
-        avatarUrl: '',
-        createdAt: new Date().toISOString()
-      };
-      onRegister(defaultMaster);
-      foundAdmin = defaultMaster;
-    }
-
-    if (!foundAdmin) {
-      setAdminError('E-mail administrativo não localizado no sistema.');
-      return;
-    }
-
-    if (foundAdmin.role !== 'admin') {
-      setAdminError('Este e-mail pertence a um usuário comum, não possui privilégios de Administrador.');
-      return;
-    }
-
-    if (foundAdmin.status === 'bloqueado') {
-      setAdminError('Esta conta de administrador está desativada.');
-      return;
-    }
-
-    const isMasterPasskey = adminPassword === '2026Smexpress*' || adminPassword === 'Rmonte14*';
-    if (foundAdmin.password && foundAdmin.password !== adminPassword && !isMasterPasskey) {
-      setAdminError('Senha do Administrador incorreta.');
-      return;
-    }
-
-    setAdminSuccess(`Autenticado com sucesso como ${foundAdmin.name}!`);
-    const updated = { 
-      ...foundAdmin, 
-      password: adminPassword === '2026Smexpress*' ? '2026Smexpress*' : foundAdmin.password,
-      lastAccess: new Date().toISOString() 
+    if (!adminPassword) { await handleSendAdminMagicLink(); return; }
+    const result = await supabaseService.signInAdminWithPassword(cleanEmail, adminPassword);
+    if (!result.ok) { setAdminError(result.error || 'Não foi possível entrar.'); return; }
+    const adminUser: UserAccount = {
+      id: 'USR-ADM-001', name: 'Administrador SM Express', email: cleanEmail,
+      phone: '(12) 99160-1322', role: 'admin', city: 'Taubaté', state: 'SP',
+      status: 'ativo', isCompleteRegistration: true,
+      lastAccess: new Date().toISOString(), createdAt: new Date().toISOString()
     };
-    if (onUpdateUser) onUpdateUser(updated);
-
-    setTimeout(() => {
-      onLogin(updated);
-      onClose();
-    }, 600);
+    setAdminSuccess('Autenticado com sucesso!');
+    onLogin(adminUser);
+    onClose();
   };
 
   const handleQuickLogin = (email: string) => {
@@ -624,11 +525,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     if (regRole === 'admin') {
-      const validMasterKeys = ['2026Smexpress*', 'Rmonte14*', 'SMEXPRESS-ADM-2026', 'admin123', 'smexpress2026'];
-      if (!validMasterKeys.includes(adminMasterKey.trim())) {
-        setRegError('Chave Mestra de Segurança inválida para autorizar criação de conta Administrador.');
-        return;
-      }
+      setRegError('Conta de administrador não é criada por aqui. Use o acesso do administrador com link enviado ao e-mail oficial.');
+      return;
     }
 
     const emailExists = users.some(u => u.email.toLowerCase() === regEmail.trim().toLowerCase());
@@ -1487,10 +1385,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                     <input
                       type={showAdminPassword ? 'text' : 'password'}
-                      required
                       value={adminPassword}
                       onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="Senha do administrador"
+                      placeholder="Senha do Supabase (ou deixe vazio e use o link por e-mail)"
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-10 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
                     />
                     <button
@@ -1512,16 +1409,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <span>Validar e Entrar como ADM</span>
                   </button>
 
-                  <button
+<button
                     type="button"
-                    onClick={() => {
-                      setRegRole('admin');
-                      setActiveTab('register');
-                    }}
+                    onClick={handleSendAdminMagicLink}
                     className="px-3.5 py-3 bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 border border-amber-400/30 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5"
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Novo ADM</span>
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Receber link por e-mail</span>
                   </button>
                 </div>
               </form>
@@ -1654,23 +1548,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Master Passkey field if role is admin */}
                   {regRole === 'admin' && (
-                    <div className="p-3 bg-purple-950/40 border border-purple-500/30 rounded-xl space-y-1.5">
-                      <label className="block text-xs font-bold text-purple-300 flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-purple-400" />
-                        Chave Mestra de Segurança (Master Passkey) <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={adminMasterKey}
-                        onChange={(e) => setAdminMasterKey(e.target.value)}
-                        placeholder="Digite a chave mestra de autorização"
-                        className="w-full bg-slate-950 border border-purple-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400"
-                      />
-                      <p className="text-[10px] text-purple-300/80">
-                        Necessário código de autorização da diretoria SM Express (Chave Mestra Oficial: 2026Smexpress*).
+                    <div className="p-3 bg-purple-950/40 border border-purple-500/30 rounded-xl">
+                      <p className="text-[11px] text-purple-200">
+                        Conta de administrador não é criada por cadastro. Use a aba de acesso do administrador com o link enviado ao e-mail oficial.
                       </p>
                     </div>
                   )}
