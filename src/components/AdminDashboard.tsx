@@ -124,6 +124,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isNewUserModalOpen, setIsNewUserModalOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<UserAccount | null>(null);
   const [successMessage, setSuccessMessage] = useState('');
+  const [profSearch, setProfSearch] = useState('');
+  const [profStatusFilter, setProfStatusFilter] = useState<'todos' | 'pendente_aprovacao' | 'aprovado' | 'rejeitado' | 'bloqueado'>('todos');
   const [showPasswordMap, setShowPasswordMap] = useState<Record<string, boolean>>({});
 
   // Form State for Adding / Editing User Login
@@ -619,6 +621,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <p className="text-xs text-slate-300 mt-1">
               Aqui você aprova de verdade: só prestador <b>aprovado</b> recebe pedidos. O cadeado da aba de Logins é só o acesso ao site, não aprova ninguém.
             </p>
+            <div className="flex flex-wrap gap-2 mt-3 text-[11px] font-black">
+              <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20">TOTAL: {professionals.length}</span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200">PENDENTES: {professionals.filter(pr => pr.status === 'pendente_aprovacao').length}</span>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-200">APROVADOS: {professionals.filter(pr => pr.status === 'aprovado').length}</span>
+              <span className="px-2.5 py-1 rounded-full bg-red-400/20 border border-red-300/40 text-red-200">REJEITADOS/BLOQUEADOS: {professionals.filter(pr => pr.status === 'rejeitado' || pr.status === 'bloqueado').length}</span>
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              value={profSearch}
+              onChange={(e) => setProfSearch(e.target.value)}
+              placeholder="Buscar por nome, serviço, cidade ou telefone..."
+              className="flex-1 min-w-0 px-4 py-3 rounded-2xl border border-slate-300 bg-white text-sm font-semibold outline-none focus:border-amber-500"
+            />
+            <select
+              value={profStatusFilter}
+              onChange={(e) => setProfStatusFilter(e.target.value as typeof profStatusFilter)}
+              className="px-4 py-3 rounded-2xl border border-slate-300 bg-white text-sm font-bold outline-none focus:border-amber-500"
+            >
+              <option value="todos">Todos os status</option>
+              <option value="pendente_aprovacao">Pendentes</option>
+              <option value="aprovado">Aprovados</option>
+              <option value="rejeitado">Rejeitados</option>
+              <option value="bloqueado">Bloqueados</option>
+            </select>
           </div>
           {successMessage && (
             <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-sm rounded-2xl px-4 py-3 flex items-center gap-2">
@@ -627,6 +654,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
             {[...professionals]
+              .filter((pr) => profStatusFilter === 'todos' || pr.status === profStatusFilter)
+              .filter((pr) => {
+                const q = profSearch.trim().toLowerCase();
+                if (!q) return true;
+                return [pr.fullName, pr.city, pr.phone, ...(pr.categories || [])]
+                  .join(' ').toLowerCase().includes(q);
+              })
               .sort((a, b) => (a.status === 'pendente_aprovacao' ? 0 : 1) - (b.status === 'pendente_aprovacao' ? 0 : 1))
               .map((pr) => {
                 const badge = pr.status === 'aprovado'
@@ -644,13 +678,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 return (
                   <div key={pr.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
                     <div className="flex-1 min-w-0">
-                      <div className="font-extrabold text-[#001838] text-sm">{pr.fullName}</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="font-extrabold text-[#001838] text-sm break-words">{pr.fullName}</div>
+                      <div className="text-xs text-slate-500 break-words">
                         {(pr.categories || []).join(', ')} · {pr.city}/{pr.state} · {pr.phone}
                       </div>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-full border text-[10px] font-black ${badge}`}>{label}</span>
-                    <div className="flex gap-2">
+                    <span className={`self-start px-2.5 py-1 rounded-full border text-[10px] font-black whitespace-nowrap ${badge}`}>{label}</span>
+                    <div className="flex flex-wrap gap-2">
                       {pr.status !== 'aprovado' && (
                         <button onClick={() => act('aprovado', 'Aprovar')} className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs rounded-xl shadow-sm">
                           Aprovar prestador
@@ -672,6 +706,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               })}
             {professionals.length === 0 && (
               <div className="p-10 text-center text-slate-400 font-bold text-sm">Nenhum prestador cadastrado.</div>
+            )}
+            {professionals.length > 0 && professionals.filter((pr) => profStatusFilter === 'todos' || pr.status === profStatusFilter).length === 0 && (
+              <div className="p-10 text-center text-slate-400 font-bold text-sm">Nenhum prestador neste filtro.</div>
             )}
           </div>
         </div>

@@ -33,7 +33,7 @@ export const Toast: React.FC<ToastProps> = ({
   }, [onClose, durationMs]);
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] animate-fade-in pointer-events-auto">
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 sm:max-w-sm animate-fade-in pointer-events-auto">
       <div
         className={`flex items-start gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-md transition-all ${
           type === 'success'
