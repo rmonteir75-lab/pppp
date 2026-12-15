@@ -307,6 +307,19 @@ export default function App() {
       }
       loadDataFromSupabase();
     })();
+    // Link mágico aberto nesta aba: sessão chega depois do mount.
+    const authSub = supabaseService.onAuthChange(async (email) => {
+      if (email && supabaseService.isAdminEmail(email)) {
+        setCurrentUser(prev => prev?.role === 'admin' && prev.email === email ? prev : {
+          id: 'USR-ADM-001', name: 'Administrador SM Express', email,
+          phone: '(12) 99160-1322', role: 'admin', city: 'Taubaté', state: 'SP',
+          status: 'ativo', createdAt: new Date().toISOString()
+        } as UserAccount);
+        setCurrentView('admin');
+        loadDataFromSupabase();
+      }
+    });
+    return () => authSub?.unsubscribe();
   }, []);
 
   // Mural do prestador: busca sanitizada por WhatsApp (sem contato do cliente).
@@ -1240,6 +1253,7 @@ export default function App() {
             onDeleteService={handleDeleteService}
             onResetServices={handleResetServices}
             onPurgeAllData={handlePurgeAllData}
+            onRefreshData={loadDataFromSupabase}
           />
         )}
 

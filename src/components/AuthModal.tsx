@@ -364,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const email = (adminEmail.trim() || 'suportesmservicos@gmail.com').toLowerCase();
     const result = await supabaseService.sendAdminMagicLink(email);
     if (result.ok) {
-      setAdminSuccess(`Link de acesso enviado para ${email}. Abra o e-mail neste aparelho e toque no link para entrar no painel.`);
+      setAdminSuccess(`Link de acesso enviado para ${email}. Abra o e-mail e toque no link NO CHROME (não dentro do Instagram/WhatsApp), senão a sessão não fica salva e aprovar prestador não grava.`);
     } else {
       setAdminError(result.error || 'Não foi possível enviar o link de acesso.');
     }

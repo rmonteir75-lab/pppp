@@ -9,6 +9,7 @@ import {
   ServiceDefinition
 } from '../types';
 import { compressImage } from '../utils/storage';
+import { supabaseService } from '../services/supabaseService';
 import { AdminReportsCenter } from './AdminReportsCenter';
 import { IntermediationPanel } from './IntermediationPanel';
 import { AdminNotificationCenter } from './AdminNotificationCenter';
@@ -80,6 +81,7 @@ interface AdminDashboardProps {
   onBatchDeleteUsers?: (userIds: string[]) => void;
   onBatchDeleteCharges?: (chargeIds: string[]) => void;
   onBatchDeleteProfessionals?: (profIds: string[]) => void;
+  onRefreshData?: () => Promise<void> | void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -107,10 +109,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateStatus,
   onApproveProfessional,
   onSetProfessionalStatus,
+  onRefreshData,
 }) => {
   // Admin Main Navigation Section: 'relatorios' | 'usuarios' | 'notificacoes'
   const [adminTab, setAdminTab] = useState<'intermediacao' | 'prestadores' | 'relatorios' | 'usuarios' | 'notificacoes'>('intermediacao');
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [magicMsg, setMagicMsg] = useState('');
+  const isAdminSession = supabaseService.isAdminEmail(sessionEmail);
+  const checkSession = async () => {
+    setSessionEmail(await supabaseService.getSessionEmail());
+    setSessionChecked(true);
+  };
+  useEffect(() => { checkSession(); }, [adminTab]);
+  const sendMagic = async () => {
+    const r = await supabaseService.sendAdminMagicLink('suportesmservicos@gmail.com');
+    setMagicMsg(r.ok
+      ? 'Link enviado para suportesmservicos@gmail.com. Abra o e-mail e toque no link NO CHROME (não dentro do Instagram). Depois volte aqui: a lista atualiza sozinha.'
+      : (r.error || 'Não foi possível enviar o link.'));
+  };
 
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
@@ -628,6 +646,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span className="px-2.5 py-1 rounded-full bg-red-400/20 border border-red-300/40 text-red-200">REJEITADOS/BLOQUEADOS: {professionals.filter(pr => pr.status === 'rejeitado' || pr.status === 'bloqueado').length}</span>
             </div>
           </div>
+
+          {sessionChecked && (isAdminSession ? (
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-semibold rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2">
+              <CheckCircle2 className="w-5 h-5" />
+              <span>Conectado ao banco como administrador: <b>{sessionEmail}</b>. Lista atualizada do banco.</span>
+              <button onClick={async () => { await onRefreshData?.(); checkSession(); }} className="ml-auto px-3 py-2 bg-emerald-600 text-white font-black text-xs rounded-xl">Atualizar lista</button>
+            </div>
+          ) : (
+            <div className="bg-red-50 border border-red-300 text-red-900 text-sm rounded-2xl px-4 py-3 space-y-2">
+              <div className="font-black flex items-center gap-2"><AlertTriangle className="w-5 h-5" /> Você NÃO está conectado ao banco como administrador{sessionEmail ? ` (logado como ${sessionEmail})` : ''}.</div>
+              <p>Por isso a lista abaixo pode estar <b>desatualizada</b> (cache deste aparelho) e aprovar/bloquear não grava. Isso acontece ao abrir o site pelo Instagram: ele usa outro navegador, sem a sua sessão.</p>
+              <p><b>Como resolver:</b> toque no botão abaixo, abra o e-mail <b>suportesmservicos@gmail.com</b> e toque no link abrindo <b>no Chrome</b> (não dentro do Instagram).</p>
+              <button onClick={sendMagic} className="px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-black text-sm rounded-xl">Entrar como administrador (enviar link por e-mail)</button>
+              {magicMsg && <p className="font-bold">{magicMsg}</p>}
+            </div>
+          ))}
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               value={profSearch}
@@ -686,17 +720,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`self-start px-2.5 py-1 rounded-full border text-[10px] font-black whitespace-nowrap ${badge}`}>{label}</span>
                     <div className="flex flex-wrap gap-2">
                       {pr.status !== 'aprovado' && (
-                        <button onClick={() => act('aprovado', 'Aprovar')} className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs rounded-xl shadow-sm">
+                        <button disabled={!isAdminSession} onClick={() => act('aprovado', 'Aprovar')} className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-xs rounded-xl shadow-sm">
                           Aprovar prestador
                         </button>
                       )}
                       {pr.status === 'pendente_aprovacao' && (
-                        <button onClick={() => act('rejeitado', 'Rejeitar')} className="px-3 py-2.5 bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-xs rounded-xl">
+                        <button disabled={!isAdminSession} onClick={() => act('rejeitado', 'Rejeitar')} className="px-3 py-2.5 bg-white hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed text-red-700 border border-red-300 font-bold text-xs rounded-xl">
                           Rejeitar
                         </button>
                       )}
                       {pr.status !== 'bloqueado' && (
-                        <button onClick={() => act('bloqueado', 'Bloquear')} className="px-3 py-2.5 bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs rounded-xl">
+                        <button disabled={!isAdminSession} onClick={() => act('bloqueado', 'Bloquear')} className="px-3 py-2.5 bg-slate-900 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl">
                           Bloquear
                         </button>
                       )}

@@ -276,7 +276,7 @@ export const supabaseService = {
     if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     const adminEmail = await this.getAdminSessionEmail();
     if (!adminEmail) {
-      return { ok: false, error: 'Sessão de administrador não reconhecida. Saia e entre de novo pelo link enviado ao e-mail oficial (suportesmservicos@gmail.com).' };
+      return { ok: false, error: 'Você não está conectado ao banco como administrador neste navegador. Toque em "Entrar como administrador" na aba Prestadores, abra o link do e-mail no Chrome (não no navegador do Instagram) e tente de novo.' };
     }
     try {
       const { data, error } = await supabase
@@ -593,6 +593,14 @@ export const supabaseService = {
     }
   },
   // --- ADMIN AUTH (Supabase) ---
+  async getSessionEmail(): Promise<string | null> {
+    if (!supabase || !isSupabaseConfigured) return null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      return data.session?.user?.email || null;
+    } catch { return null; }
+  },
+
   async getAdminSessionEmail(): Promise<string | null> {
     if (!supabase || !isSupabaseConfigured) return null;
     try {
@@ -617,6 +625,14 @@ export const supabaseService = {
       options: { emailRedirectTo: window.location.origin, shouldCreateUser: true }
     });
     return error ? { ok: false, error: `Não foi possível enviar o link: ${error.message}` } : { ok: true };
+  },
+
+  isAdminEmail(email?: string | null): boolean { return isAdminEmail(email); },
+
+  onAuthChange(cb: (email: string | null) => void) {
+    if (!supabase) return { unsubscribe: () => {} };
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => cb(session?.user?.email || null));
+    return data.subscription;
   },
 
   async signOutSupabase(): Promise<void> {

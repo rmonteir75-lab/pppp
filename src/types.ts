@@ -156,7 +156,7 @@ export interface ServiceDistributionData {
   color: string;
 }
 
-export type ProfessionalStatus = 'pendente_aprovacao' | 'aprovado' | 'em_analise' | 'rejeitado';
+export type ProfessionalStatus = 'pendente_aprovacao' | 'aprovado' | 'em_analise' | 'rejeitado' | 'bloqueado';
 
 export interface ServiceRate {
   categoryId: ServiceCategory;
