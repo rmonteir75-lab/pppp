@@ -181,7 +181,14 @@ export const supabaseService = {
 
   // --- PROFESSIONALS ---
   async getProfessionals(): Promise<ProfessionalProfile[]> {
-    if (!supabase || !isSupabaseConfigured) return [];
+    const r = await this.getProfessionalsChecked();
+    return r.ok ? (r.data || []) : [];
+  },
+
+  // Leitura conferida: erro NUNCA vira lista vazia silenciosa (foi o que
+  // fez a aba Prestadores mostrar "ninguém cadastrado" com 18 no banco).
+  async getProfessionalsChecked(): Promise<{ ok: boolean; data?: ProfessionalProfile[]; error?: string }> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     try {
       const { data, error } = await supabase
         .from('professional_profiles')
@@ -189,9 +196,9 @@ export const supabaseService = {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      if (!data) return [];
+      if (!data) return { ok: true, data: [] };
 
-      return data.map(item => ({
+      return { ok: true, data: data.map(item => ({
         id: item.id,
         fullName: item.full_name || '',
         cpfCnpj: item.cpf_cnpj || '',
@@ -215,9 +222,9 @@ export const supabaseService = {
         contractSigned: Boolean(item.digital_signature),
         contractSignedAt: item.created_at,
         contractAgreedBoletoClause: item.contract_agreed_boleto_clause
-      }));
-    } catch {
-      return [];
+      })) };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : (e as any)?.message || 'Erro ao ler prestadores do banco.' };
     }
   },
 

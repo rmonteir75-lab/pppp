@@ -81,7 +81,7 @@ interface AdminDashboardProps {
   onBatchDeleteUsers?: (userIds: string[]) => void;
   onBatchDeleteCharges?: (chargeIds: string[]) => void;
   onBatchDeleteProfessionals?: (profIds: string[]) => void;
-  onRefreshData?: () => Promise<void> | void;
+  onRefreshData?: () => Promise<{ ok: boolean; error?: string; professionals?: number } | void> | { ok: boolean; error?: string; professionals?: number } | void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -118,11 +118,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [sessionChecked, setSessionChecked] = useState(false);
   const [magicMsg, setMagicMsg] = useState('');
   const isAdminSession = supabaseService.isAdminEmail(sessionEmail);
-  const checkSession = async () => {
-    setSessionEmail(await supabaseService.getSessionEmail());
-    setSessionChecked(true);
+  const [refreshMsg, setRefreshMsg] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshProfessionals = async () => {
+    setRefreshing(true);
+    try {
+      const r = await onRefreshData?.();
+      if (r && !r.ok) setRefreshMsg(`Não foi possível carregar os prestadores do banco: ${r.error || 'erro desconhecido'}. Toque em "Atualizar lista" para tentar de novo.`);
+      else if (r && r.ok) setRefreshMsg(`Lista carregada do banco: ${r.professionals ?? 0} prestador(es).`);
+    } finally { setRefreshing(false); }
   };
-  useEffect(() => { checkSession(); }, [adminTab]);
+  const checkSession = async () => {
+    const email = await supabaseService.getSessionEmail();
+    setSessionEmail(email);
+    setSessionChecked(true);
+    return email;
+  };
+  useEffect(() => {
+    // Abrir a aba Prestadores com sessão admin SEMPRE recarrega do banco
+    // (antes só conferia a sessão e a lista ficava vazia/cache).
+    (async () => {
+      const email = await checkSession();
+      if (adminTab === 'prestadores' && supabaseService.isAdminEmail(email)) {
+        await refreshProfessionals();
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminTab]);
   const sendMagic = async () => {
     const r = await supabaseService.sendAdminMagicLink('suportesmservicos@gmail.com');
     setMagicMsg(r.ok
@@ -142,7 +164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setAdminPw('');
       setPwMsg('Entrou! Carregando a lista real do banco...');
       await checkSession();
-      await onRefreshData?.();
+      await refreshProfessionals();
     } else {
       setPwMsg(r.error || 'Não foi possível entrar.');
     }
@@ -685,7 +707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <CheckCircle2 className="w-5 h-5" />
                 <span>Conectado ao banco como administrador: <b>{sessionEmail}</b>. Lista atualizada do banco.</span>
-                <button onClick={async () => { await onRefreshData?.(); checkSession(); }} className="ml-auto px-3 py-2 bg-emerald-600 text-white font-black text-xs rounded-xl">Atualizar lista</button>
+                <button disabled={refreshing} onClick={async () => { await checkSession(); await refreshProfessionals(); }} className="ml-auto px-3 py-2 bg-emerald-600 disabled:opacity-50 text-white font-black text-xs rounded-xl">{refreshing ? 'Carregando...' : 'Atualizar lista'}</button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -699,6 +721,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button disabled={pwBusy || newPw.length < 8} onClick={saveNewPassword} className="px-3 py-2 bg-emerald-700 disabled:opacity-50 text-white font-black text-xs rounded-xl">Salvar senha</button>
               </div>
               {pwMsg && <p className="font-bold">{pwMsg}</p>}
+              {refreshMsg && <p className="font-bold">{refreshMsg}</p>}
             </div>
           ) : (
             <div className="bg-red-50 border border-red-300 text-red-900 text-sm rounded-2xl px-4 py-3 space-y-3">
@@ -802,7 +825,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 );
               })}
             {professionals.length === 0 && (
-              <div className="p-10 text-center text-slate-400 font-bold text-sm">Nenhum prestador cadastrado.</div>
+              <div className="p-10 text-center text-slate-400 font-bold text-sm">{refreshing ? 'Carregando prestadores do banco...' : isAdminSession ? (refreshMsg || 'Nenhum prestador retornado do banco. Toque em "Atualizar lista".') : 'Entre como administrador para carregar os prestadores do banco.'}</div>
             )}
             {professionals.length > 0 && professionals.filter((pr) => profStatusFilter === 'todos' || pr.status === profStatusFilter).length === 0 && (
               <div className="p-10 text-center text-slate-400 font-bold text-sm">Nenhum prestador neste filtro.</div>

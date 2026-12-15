@@ -268,28 +268,34 @@ export default function App() {
   }, [gatewaySettings]);
 
   // Load from Supabase on mount if configured with non-destructive merge
-  const loadDataFromSupabase = async () => {
-    if (!isSupabaseConfigured) return;
+  const loadDataFromSupabase = async (knownAdminEmail?: string): Promise<{ ok: boolean; error?: string; professionals?: number }> => {
+    if (!isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     // Tabelas fechadas: só o administrador autenticado lê a base inteira.
-    if (!(await supabaseService.getAdminSessionEmail())) return;
+    const adminEmail = knownAdminEmail && supabaseService.isAdminEmail(knownAdminEmail)
+      ? knownAdminEmail
+      : await supabaseService.getAdminSessionEmail();
+    if (!adminEmail) return { ok: false, error: 'Sem sessão de administrador neste navegador.' };
     try {
-      const [remoteReqs, remoteProfs, remoteCharges, remoteUsers, remoteSettings] = await Promise.all([
+      const [remoteReqs, profsResult, remoteCharges, remoteUsers, remoteSettings] = await Promise.all([
         supabaseService.getServiceRequests(),
-        supabaseService.getProfessionals(),
+        supabaseService.getProfessionalsChecked(),
         supabaseService.getCommissionCharges(),
         supabaseService.getUsers(),
         supabaseService.getGatewaySettings()
       ]);
 
       if (remoteReqs && remoteReqs.length > 0) setRequests(prev => mergeRequestsList(prev, remoteReqs));
-      // Painel do admin reflete o banco: substitui a lista local (cache pode
-      // mostrar como pendente quem já foi aprovado direto no banco).
-      if (remoteProfs) setProfessionals(remoteProfs);
+      // Painel do admin reflete o banco: substitui a lista local SÓ quando a
+      // leitura deu certo. Erro de leitura não apaga a lista nem finge vazio.
+      if (profsResult.ok && profsResult.data) setProfessionals(profsResult.data);
       if (remoteCharges && remoteCharges.length > 0) setCommissionCharges(prev => mergeChargesList(prev, remoteCharges));
       if (remoteUsers && remoteUsers.length > 0) setUsers(prev => mergeUsersList(prev, remoteUsers));
       if (remoteSettings) setGatewaySettings(remoteSettings);
-    } catch {
-      // Maintaining clean local cache
+      return profsResult.ok
+        ? { ok: true, professionals: profsResult.data?.length ?? 0 }
+        : { ok: false, error: profsResult.error || 'Erro ao ler prestadores do banco.' };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Erro ao carregar dados do banco.' };
     }
   };
 
@@ -316,7 +322,10 @@ export default function App() {
           status: 'ativo', createdAt: new Date().toISOString()
         } as UserAccount);
         setCurrentView('admin');
-        loadDataFromSupabase();
+        // NUNCA chamar o Supabase dentro do callback de auth: a trava de
+        // sessão do supabase-js pode segurar a consulta e a lista nunca
+        // carrega. Adia para fora do callback, já com o e-mail conhecido.
+        setTimeout(() => { loadDataFromSupabase(email); }, 0);
       }
     });
     return () => authSub?.unsubscribe();
