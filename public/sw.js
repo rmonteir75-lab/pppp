@@ -1,8 +1,8 @@
 /* SM Express - service worker simples e seguro.
    Nao guarda dados de pedidos/cadastros: so arquivos estaticos do proprio site.
    Paginas usam rede primeiro, para nunca mostrar versao velha da plataforma. */
-const CACHE = 'sm-express-v1';
-const CORE = ['/', '/manifest.webmanifest', '/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'sm-express-v2';
+const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

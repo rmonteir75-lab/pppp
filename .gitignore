@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Icones PWA gerados no build por scripts/generate-icons.mjs
+public/icons/
