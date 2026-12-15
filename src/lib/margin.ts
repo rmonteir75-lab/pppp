@@ -19,3 +19,5 @@ export const marginFromClientPrice = (clientPrice: number): number =>
 
 export const formatBRL = (value?: number | null): string =>
   `R$ ${(value || 0).toFixed(2).replace('.', ',')}`;
+
+// deploy retrigger 2026-12-14
