@@ -614,7 +614,28 @@ export const supabaseService = {
     if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
     if (!isAdminEmail(email)) return { ok: false, error: 'Este e-mail não é de administrador da SM Express.' };
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    return error ? { ok: false, error: 'E-mail ou senha do administrador incorretos. Use o link de acesso por e-mail abaixo.' } : { ok: true };
+    return error
+      ? { ok: false, error: 'Senha incorreta ou ainda não criada. Se é a primeira vez, toque em "Criar senha por e-mail", abra o link que chegar e defina sua senha. Depois disso, entra só com e-mail e senha, em qualquer navegador.' }
+      : { ok: true };
+  },
+
+  // Cria/troca a senha do admin já logado (sessão Auth ativa).
+  async setAdminPassword(password: string): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    if (!password || password.length < 8) return { ok: false, error: 'A senha precisa ter pelo menos 8 caracteres.' };
+    if (!(await this.getAdminSessionEmail())) return { ok: false, error: 'Entre como administrador antes de definir a senha.' };
+    const { error } = await supabase.auth.updateUser({ password });
+    return error ? { ok: false, error: `Não foi possível salvar a senha: ${error.message}` } : { ok: true };
+  },
+
+  // Link para criar/redefinir a senha do admin (uso único, depois é só senha).
+  async sendAdminPasswordReset(email: string): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    if (!isAdminEmail(email)) return { ok: false, error: 'Este e-mail não é de administrador da SM Express.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: window.location.origin
+    });
+    return error ? { ok: false, error: `Não foi possível enviar o link: ${error.message}` } : { ok: true };
   },
 
   async sendAdminMagicLink(email: string): Promise<SaveResult> {

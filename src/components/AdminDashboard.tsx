@@ -129,6 +129,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ? 'Link enviado para suportesmservicos@gmail.com. Abra o e-mail e toque no link NO CHROME (não dentro do Instagram). Depois volte aqui: a lista atualiza sozinha.'
       : (r.error || 'Não foi possível enviar o link.'));
   };
+  // Login admin por senha: funciona em qualquer navegador (inclusive Instagram).
+  const [adminPw, setAdminPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const loginWithPassword = async () => {
+    setPwBusy(true); setPwMsg('');
+    const r = await supabaseService.signInAdminWithPassword('suportesmservicos@gmail.com', adminPw);
+    setPwBusy(false);
+    if (r.ok) {
+      setAdminPw('');
+      setPwMsg('Entrou! Carregando a lista real do banco...');
+      await checkSession();
+      await onRefreshData?.();
+    } else {
+      setPwMsg(r.error || 'Não foi possível entrar.');
+    }
+  };
+  const sendPasswordReset = async () => {
+    setPwBusy(true); setPwMsg('');
+    const r = await supabaseService.sendAdminPasswordReset('suportesmservicos@gmail.com');
+    setPwBusy(false);
+    setPwMsg(r.ok
+      ? 'Link para criar a senha enviado para suportesmservicos@gmail.com. Abra o e-mail, toque no link (de preferência no Chrome), volte aqui e defina sua senha no aviso verde. Isso é só uma vez: depois entra só com a senha.'
+      : (r.error || 'Não foi possível enviar o link.'));
+  };
+  const saveNewPassword = async () => {
+    setPwBusy(true); setPwMsg('');
+    const r = await supabaseService.setAdminPassword(newPw);
+    setPwBusy(false);
+    if (r.ok) { setNewPw(''); setPwMsg('Senha salva! Da próxima vez, entre só com e-mail e senha, em qualquer navegador.'); }
+    else setPwMsg(r.error || 'Não foi possível salvar a senha.');
+  };
 
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
@@ -648,17 +681,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           {sessionChecked && (isAdminSession ? (
-            <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-semibold rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2">
-              <CheckCircle2 className="w-5 h-5" />
-              <span>Conectado ao banco como administrador: <b>{sessionEmail}</b>. Lista atualizada do banco.</span>
-              <button onClick={async () => { await onRefreshData?.(); checkSession(); }} className="ml-auto px-3 py-2 bg-emerald-600 text-white font-black text-xs rounded-xl">Atualizar lista</button>
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-semibold rounded-2xl px-4 py-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>Conectado ao banco como administrador: <b>{sessionEmail}</b>. Lista atualizada do banco.</span>
+                <button onClick={async () => { await onRefreshData?.(); checkSession(); }} className="ml-auto px-3 py-2 bg-emerald-600 text-white font-black text-xs rounded-xl">Atualizar lista</button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="Definir/trocar minha senha de admin (mín. 8 letras)"
+                  autoComplete="new-password"
+                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-emerald-300 bg-white text-sm font-semibold outline-none"
+                />
+                <button disabled={pwBusy || newPw.length < 8} onClick={saveNewPassword} className="px-3 py-2 bg-emerald-700 disabled:opacity-50 text-white font-black text-xs rounded-xl">Salvar senha</button>
+              </div>
+              {pwMsg && <p className="font-bold">{pwMsg}</p>}
             </div>
           ) : (
-            <div className="bg-red-50 border border-red-300 text-red-900 text-sm rounded-2xl px-4 py-3 space-y-2">
-              <div className="font-black flex items-center gap-2"><AlertTriangle className="w-5 h-5" /> Você NÃO está conectado ao banco como administrador{sessionEmail ? ` (logado como ${sessionEmail})` : ''}.</div>
-              <p>Por isso a lista abaixo pode estar <b>desatualizada</b> (cache deste aparelho) e aprovar/bloquear não grava. Isso acontece ao abrir o site pelo Instagram: ele usa outro navegador, sem a sua sessão.</p>
-              <p><b>Como resolver:</b> toque no botão abaixo, abra o e-mail <b>suportesmservicos@gmail.com</b> e toque no link abrindo <b>no Chrome</b> (não dentro do Instagram).</p>
-              <button onClick={sendMagic} className="px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-black text-sm rounded-xl">Entrar como administrador (enviar link por e-mail)</button>
+            <div className="bg-red-50 border border-red-300 text-red-900 text-sm rounded-2xl px-4 py-3 space-y-3">
+              <div className="font-black flex items-center gap-2"><AlertTriangle className="w-5 h-5" /> Entre como administrador para aprovar de verdade{sessionEmail ? ` (logado como ${sessionEmail})` : ''}.</div>
+              <p>Sem entrar, a lista abaixo pode estar <b>desatualizada</b> e aprovar/bloquear não grava. Entre com sua <b>senha de administrador</b> — funciona aqui mesmo, inclusive pelo Instagram.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-xs">suportesmservicos@gmail.com</span>
+                <input
+                  type="password"
+                  value={adminPw}
+                  onChange={(e) => setAdminPw(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && adminPw) loginWithPassword(); }}
+                  placeholder="Sua senha de administrador"
+                  autoComplete="current-password"
+                  className="flex-1 min-w-[200px] px-3 py-2.5 rounded-xl border border-red-300 bg-white text-sm font-semibold outline-none"
+                />
+                <button disabled={pwBusy || !adminPw} onClick={loginWithPassword} className="px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-black text-sm rounded-xl">Entrar</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button disabled={pwBusy} onClick={sendPasswordReset} className="px-3 py-2 bg-white border border-red-300 text-red-800 font-black text-xs rounded-xl">Primeira vez / esqueci: criar senha por e-mail</button>
+                <button disabled={pwBusy} onClick={sendMagic} className="px-3 py-2 bg-white border border-red-300 text-red-800 font-black text-xs rounded-xl">Receber link de acesso por e-mail</button>
+              </div>
+              {pwMsg && <p className="font-bold">{pwMsg}</p>}
               {magicMsg && <p className="font-bold">{magicMsg}</p>}
             </div>
           ))}

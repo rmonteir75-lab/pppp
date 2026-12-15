@@ -370,6 +370,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleSendAdminPasswordReset = async () => {
+    setAdminError(''); setAdminSuccess('');
+    const email = (adminEmail.trim() || 'suportesmservicos@gmail.com').toLowerCase();
+    const result = await supabaseService.sendAdminPasswordReset(email);
+    if (result.ok) {
+      setAdminSuccess(`Link para criar a senha enviado para ${email}. Abra o e-mail, toque no link e defina sua senha no painel. Depois disso, entra só com e-mail e senha.`);
+    } else {
+      setAdminError(result.error || 'Não foi possível enviar o link.');
+    }
+  };
+
   const handleAdminLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminError(''); setAdminSuccess('');
@@ -1418,6 +1429,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <span>Receber link por e-mail</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleSendAdminPasswordReset}
+                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-200 border border-amber-400/30 font-bold text-xs rounded-xl transition-colors"
+                >
+                  Primeira vez / esqueci a senha: criar senha por e-mail
+                </button>
               </form>
 
               {/* Admin Privileges Checklist */}
