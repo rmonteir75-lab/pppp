@@ -66,6 +66,7 @@ interface AdminDashboardProps {
   onMarkReminded?: any;
   onUpdateStatus?: any;
   onApproveProfessional?: any;
+  onSetProfessionalStatus?: any;
   onDeleteProfessional?: any;
   onDeleteRequest?: any;
   onUpdateChargeStatus?: any;
@@ -104,9 +105,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onProviderConfirmation,
   onMarkReminded,
   onUpdateStatus,
+  onApproveProfessional,
+  onSetProfessionalStatus,
 }) => {
   // Admin Main Navigation Section: 'relatorios' | 'usuarios' | 'notificacoes'
-  const [adminTab, setAdminTab] = useState<'intermediacao' | 'relatorios' | 'usuarios' | 'notificacoes'>('intermediacao');
+  const [adminTab, setAdminTab] = useState<'intermediacao' | 'prestadores' | 'relatorios' | 'usuarios' | 'notificacoes'>('intermediacao');
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
 
   // Search & Filter State
@@ -536,6 +539,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
 
           <button
+            onClick={() => setAdminTab('prestadores')}
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black transition-all ${
+              adminTab === 'prestadores'
+                ? 'bg-amber-400 text-slate-950 shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Prestadores ({professionals.filter(pr => pr.status === 'pendente_aprovacao').length} pendentes)</span>
+          </button>
+
+          <button
             onClick={() => setAdminTab('relatorios')}
             className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black transition-all ${
               adminTab === 'relatorios'
@@ -595,6 +610,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onMarkReminded={onMarkReminded}
           onUpdateStatus={onUpdateStatus}
         />
+      )}
+
+      {adminTab === 'prestadores' && (
+        <div className="space-y-4 animate-fade-in">
+          <div className="bg-[#001838] text-white p-5 sm:p-6 rounded-3xl shadow-xl border border-amber-500/30">
+            <h2 className="text-lg sm:text-xl font-black">Prestadores — Aprovação</h2>
+            <p className="text-xs text-slate-300 mt-1">
+              Aqui você aprova de verdade: só prestador <b>aprovado</b> recebe pedidos. O cadeado da aba de Logins é só o acesso ao site, não aprova ninguém.
+            </p>
+          </div>
+          {successMessage && (
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-sm rounded-2xl px-4 py-3 flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5" /> {successMessage}
+            </div>
+          )}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+            {[...professionals]
+              .sort((a, b) => (a.status === 'pendente_aprovacao' ? 0 : 1) - (b.status === 'pendente_aprovacao' ? 0 : 1))
+              .map((pr) => {
+                const badge = pr.status === 'aprovado'
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : pr.status === 'pendente_aprovacao'
+                  ? 'bg-amber-100 text-amber-800 border-amber-300'
+                  : 'bg-red-100 text-red-800 border-red-300';
+                const label = pr.status === 'aprovado' ? 'APROVADO' : pr.status === 'pendente_aprovacao' ? 'PENDENTE DE APROVAÇÃO' : pr.status.toUpperCase();
+                const act = async (status: string, verb: string) => {
+                  if (!window.confirm(`${verb} o prestador ${pr.fullName}?`)) return;
+                  const fn = status === 'aprovado' ? onApproveProfessional : onSetProfessionalStatus;
+                  const ok = fn ? await fn(pr.id, status) : false;
+                  if (ok) setSuccessMessage(`${pr.fullName}: ${verb.toLowerCase()} com sucesso. Status atual: ${status}.`);
+                };
+                return (
+                  <div key={pr.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-extrabold text-[#001838] text-sm">{pr.fullName}</div>
+                      <div className="text-xs text-slate-500">
+                        {(pr.categories || []).join(', ')} · {pr.city}/{pr.state} · {pr.phone}
+                      </div>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full border text-[10px] font-black ${badge}`}>{label}</span>
+                    <div className="flex gap-2">
+                      {pr.status !== 'aprovado' && (
+                        <button onClick={() => act('aprovado', 'Aprovar')} className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs rounded-xl shadow-sm">
+                          Aprovar prestador
+                        </button>
+                      )}
+                      {pr.status === 'pendente_aprovacao' && (
+                        <button onClick={() => act('rejeitado', 'Rejeitar')} className="px-3 py-2.5 bg-white hover:bg-red-50 text-red-700 border border-red-300 font-bold text-xs rounded-xl">
+                          Rejeitar
+                        </button>
+                      )}
+                      {pr.status !== 'bloqueado' && (
+                        <button onClick={() => act('bloqueado', 'Bloquear')} className="px-3 py-2.5 bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs rounded-xl">
+                          Bloquear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            {professionals.length === 0 && (
+              <div className="p-10 text-center text-slate-400 font-bold text-sm">Nenhum prestador cadastrado.</div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* VIEW: CENTRAL DE RELATÓRIOS & EXPORTAÇÕES */}
@@ -880,7 +960,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
               <span className="text-[11px] font-bold text-slate-400">
-                Clique no cadeado para Ativar/Bloquear imediatamente
+                Cadeado = só login no site. Aprovar prestador é na aba Prestadores.
               </span>
             </div>
 
@@ -1027,7 +1107,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 ? 'bg-slate-50 hover:bg-red-50 text-slate-600 hover:text-red-700 border-slate-200'
                                 : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600'
                             }`}
-                            title={u.status === 'ativo' ? 'Bloquear / Suspender Acesso' : 'Desbloquear / Liberar Acesso'}
+                            title={u.status === 'ativo' ? 'Bloquear só o login (não muda aprovação do prestador)' : 'Liberar só o login (não aprova o prestador)'}
                           >
                             {u.status === 'ativo' ? (
                               <>

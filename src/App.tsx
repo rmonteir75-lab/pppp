@@ -282,7 +282,9 @@ export default function App() {
       ]);
 
       if (remoteReqs && remoteReqs.length > 0) setRequests(prev => mergeRequestsList(prev, remoteReqs));
-      if (remoteProfs && remoteProfs.length > 0) setProfessionals(prev => mergeProfessionalsList(prev, remoteProfs));
+      // Painel do admin reflete o banco: substitui a lista local (cache pode
+      // mostrar como pendente quem já foi aprovado direto no banco).
+      if (remoteProfs) setProfessionals(remoteProfs);
       if (remoteCharges && remoteCharges.length > 0) setCommissionCharges(prev => mergeChargesList(prev, remoteCharges));
       if (remoteUsers && remoteUsers.length > 0) setUsers(prev => mergeUsersList(prev, remoteUsers));
       if (remoteSettings) setGatewaySettings(remoteSettings);
@@ -691,22 +693,29 @@ export default function App() {
     });
   };
 
-  const handleApproveProfessional = (profId: string) => {
-    setProfessionals(prev => {
-      const updated = prev.map(p => p.id === profId ? { ...p, status: 'aprovado' as const } : p);
-      const target = updated.find(p => p.id === profId);
-      if (target) {
-        supabaseService.upsertProfessional(target).catch(() => {});
-        setUsers(uPrev => uPrev.map(u => 
-          (u.id === `USR-${profId}` || (target.email && u.email.toLowerCase() === target.email.toLowerCase()))
-            ? { ...u, status: 'ativo' as const }
-            : u
-        ));
-      }
-      return updated;
-    });
-    showToast(`Fornecedor ${profId} homologado e aprovado com sucesso!`, 'success');
+  const handleSetProfessionalStatus = async (profId: string, status: 'aprovado' | 'rejeitado' | 'bloqueado' | 'pendente_aprovacao') => {
+    const target = professionals.find(p => p.id === profId);
+    if (!target) return false;
+    const updatedProf = { ...target, status };
+    const result = await supabaseService.setProfessionalStatusChecked(profId, status);
+    if (!result.ok) {
+      showToast(`Não foi possível salvar no banco (${result.error || 'erro desconhecido'}). Nada foi alterado.`, 'error');
+      return false;
+    }
+    setProfessionals(prev => prev.map(p => p.id === profId ? updatedProf : p));
+    if (status === 'aprovado') {
+      setUsers(uPrev => uPrev.map(u =>
+        (u.id === `USR-${profId}` || (target.email && u.email.toLowerCase() === target.email.toLowerCase()))
+          ? { ...u, status: 'ativo' as const }
+          : u
+      ));
+    }
+    const label = status === 'aprovado' ? 'aprovado' : status === 'rejeitado' ? 'rejeitado' : status === 'bloqueado' ? 'bloqueado' : 'pendente';
+    showToast(`Prestador ${target.fullName} ${label} com sucesso!`, 'success');
+    return true;
   };
+
+  const handleApproveProfessional = (profId: string) => handleSetProfessionalStatus(profId, 'aprovado');
 
   const handleDeleteProfessional = (profId: string) => {
     setProfessionals(prev => prev.filter(p => p.id !== profId));
@@ -1214,6 +1223,7 @@ export default function App() {
             onMarkReminded={handleMarkReminded}
             onUpdateStatus={handleUpdateStatusByAdmin}
             onApproveProfessional={handleApproveProfessional}
+            onSetProfessionalStatus={handleSetProfessionalStatus}
             onDeleteProfessional={handleDeleteProfessional}
             onUpdateUser={handleUpdateUser}
             onAddUser={handleRegisterUser}

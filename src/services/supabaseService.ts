@@ -195,7 +195,7 @@ export const supabaseService = {
         id: item.id,
         fullName: item.full_name || '',
         cpfCnpj: item.cpf_cnpj || '',
-        phone: item.phone || '',
+        phone: item.phone || item.whatsapp || '',
         email: item.email || '',
         city: item.city || 'Taubaté',
         state: item.state || 'SP',
@@ -262,6 +262,31 @@ export const supabaseService = {
         // Público: RPC que grava só cadastro pendente e nunca aprova ninguém.
         const { error } = await supabase.rpc('submit_professional_profile', { p: payload });
         if (error) throw error;
+      }
+      return { ok: true };
+    } catch (e) {
+      return saveError(e);
+    }
+  },
+
+  // Aprovar/rejeitar/bloquear: só administrador autenticado, gravando SÓ o
+  // status (nunca upsert do cadastro inteiro, que poderia apagar dados do
+  // banco com valores velhos da tela). Confere a linha alterada de verdade.
+  async setProfessionalStatusChecked(id: string, status: string): Promise<SaveResult> {
+    if (!supabase || !isSupabaseConfigured) return { ok: false, error: 'Banco de dados não configurado neste site.' };
+    const adminEmail = await this.getAdminSessionEmail();
+    if (!adminEmail) {
+      return { ok: false, error: 'Sessão de administrador não reconhecida. Saia e entre de novo pelo link enviado ao e-mail oficial (suportesmservicos@gmail.com).' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('professional_profiles')
+        .update({ status })
+        .eq('id', id)
+        .select('id, status');
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        return { ok: false, error: 'Prestador não encontrado no banco (a lista da tela estava desatualizada). Atualize a página e tente de novo.' };
       }
       return { ok: true };
     } catch (e) {
