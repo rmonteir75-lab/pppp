@@ -14,6 +14,12 @@ export type ServiceCategory =
   | 'interfone_instalacao'
   | 'cercas_eletricas'
   | 'cameras_seguranca'
+  | 'pintura'
+  | 'desentupimento'
+  | 'ar_condicionado'
+  | 'vidracaria'
+  | 'eletrica'
+  | 'hidraulica'
   | 'outros_servicos';
 
 export interface ServiceDefinition {

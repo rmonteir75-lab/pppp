@@ -16,7 +16,12 @@ import {
   PhoneCall,
   Zap,
   Camera,
-  Layers
+  Layers,
+  PaintRoller,
+  Snowflake,
+  AppWindow,
+  PlugZap,
+  Droplets
 } from 'lucide-react';
 
 interface ServiceIconProps {
@@ -56,6 +61,16 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({ name, className = "w-6
       return <Zap className={className} />;
     case 'Camera':
       return <Camera className={className} />;
+    case 'PaintRoller':
+      return <PaintRoller className={className} />;
+    case 'Snowflake':
+      return <Snowflake className={className} />;
+    case 'AppWindow':
+      return <AppWindow className={className} />;
+    case 'PlugZap':
+      return <PlugZap className={className} />;
+    case 'Droplets':
+      return <Droplets className={className} />;
     case 'PlusCircle':
       return <PlusCircle className={className} />;
     default:

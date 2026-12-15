@@ -162,13 +162,70 @@ const CATEGORY_RULES: CategoryRule[] = [
     ]
   },
   {
+    id: 'pintura',
+    keywords: [
+      'pintura', 'pintor', 'pintar', 'pintando', 'repintar', 'repintura', 'massa corrida',
+      'grafiato', 'textura na parede', 'pintura de parede', 'pintar parede', 'pintar a sala',
+      'pintura externa', 'pintura interna', 'pintura de fachada', 'pintura de muro',
+      'retoque de pintura', 'verniz', 'tinta'
+    ]
+  },
+  {
+    id: 'ar_condicionado',
+    keywords: [
+      'ar condicionado', 'ar-condicionado', 'arcondicionado', 'split', 'climatizacao',
+      'instalacao de ar', 'instalar ar', 'manutencao de ar', 'higienizacao de ar',
+      'limpeza de ar condicionado', 'carga de gas', 'condensadora', 'evaporadora',
+      'nao gela', 'ar nao gela', 'tecnico de ar'
+    ]
+  },
+  {
+    id: 'vidracaria',
+    keywords: [
+      'vidracaria', 'vidraceiro', 'box de vidro', 'box de banheiro', 'box blindex',
+      'instalar box', 'troca do box', 'vidro quebrado', 'vidro trincado', 'vidro temperado',
+      'troca de vidro', 'janela de vidro', 'porta de vidro', 'vidro da janela', 'vidro da porta',
+      'espelho sob medida', 'troca de espelho', 'blindex', 'fechamento de sacada', 'sacada de vidro'
+    ]
+  },
+  {
+    // Vem depois de cercas_eletricas e servicos_solda de propósito: em empate de
+    // pontos a primeira regra vence, então 'cerca elétrica' e 'solda elétrica'
+    // continuam nas categorias próprias, e 'elétrica' sozinha cai aqui.
+    id: 'eletrica',
+    keywords: [
+      'eletricista', 'eletrica', 'instalacao eletrica', 'tomada', 'tomadas',
+      'interruptor', 'disjuntor', 'quadro de disjuntores', 'quadro eletrico',
+      'curto circuito', 'curto-circuito', 'fiacao', 'fio desencapado',
+      'lampada', 'lampadas', 'luminaria', 'ventilador de teto', 'chuveiro',
+      'troca de resistencia', 'resistencia do chuveiro', 'sem energia', 'falta de energia',
+      'ponto de luz', 'padrao de entrada'
+    ]
+  },
+  {
+    id: 'hidraulica',
+    keywords: [
+      'hidraulica', 'instalacao hidraulica', 'encanador', 'vazamento',
+      'cano', 'canos', 'cano vazando', 'cano quebrado', 'torneira', 'troca de torneira',
+      'sifao', 'registro de agua', 'descarga', 'caixa acoplada',
+      'valvula de descarga', 'pia vazando', 'cano da pia', 'ralo'
+    ]
+  },
+  {
+    id: 'desentupimento',
+    keywords: [
+      'desentupimento', 'desentupir', 'desentupidora', 'entupido', 'entupida', 'entupiu',
+      'ralo entupido', 'pia entupida', 'vaso entupido', 'cano entupido', 'esgoto entupido',
+      'esgoto', 'caixa de gordura', 'rede de esgoto'
+    ]
+  },
+  {
+    // Termos de pintura/elétrica/hidráulica saíram daqui para as categorias
+    // próprias acima; resta só o genérico de manutenção residencial.
     id: 'manutencao_residencial',
     keywords: [
-      'tomada', 'tomadas', 'chuveiro', 'eletricista', 'eletrica', 'elétrica', 'disjuntor',
-      'quadro de disjuntores', 'fio', 'fiacao', 'fiação', 'curto circuito', 'lampada', 'lampadas',
-      'ventilador de teto', 'vazamento', 'cano', 'hidraulica', 'hidráulica', 'torneira',
-      'encanador', 'sifao', 'sifão', 'registro de agua', 'troca de resistencia', 'pintura',
-      'pintor', 'reparo', 'instalacao eletrica', 'instalacao hidraulica'
+      'manutencao residencial', 'manutencao geral', 'marido de aluguel',
+      'reparos gerais', 'conserto geral'
     ]
   }
 ];

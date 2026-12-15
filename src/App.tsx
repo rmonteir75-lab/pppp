@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { 
+  ServiceCategory,
   ServiceDefinition, 
   ServiceRequest, 
   AdminMetrics, 
@@ -183,7 +184,27 @@ export default function App() {
   const [services, setServices] = useState<ServiceDefinition[]>(() => {
     const saved = safeGetItem<ServiceDefinition[]>('smexpress_services', SERVICES_LIST);
     if (Array.isArray(saved) && saved.length > 0) {
-      return saved.filter((s: ServiceDefinition) => s.id !== 'manutencao_residencial');
+      const merged = saved.filter((s: ServiceDefinition) => s.id !== 'manutencao_residencial');
+      // Categorias adicionadas em 2026-12-15: quem já tem o catálogo salvo no
+      // navegador (localStorage) precisa recebê-las sem perder as edições
+      // salvas; entram na ordem do catálogo, antes de 'outros_servicos'.
+      const newCategoryIds: ServiceCategory[] = [
+        'pintura', 'desentupimento', 'ar_condicionado', 'vidracaria', 'eletrica', 'hidraulica'
+      ];
+      for (const def of SERVICES_LIST) {
+        if (newCategoryIds.includes(def.id) && !merged.some((s: ServiceDefinition) => s.id === def.id)) {
+          // Insere na posição relativa do catálogo (antes do primeiro serviço
+          // salvo que vem depois dela em SERVICES_LIST; 'outros_servicos' é o
+          // último do catálogo, então continua por último).
+          const defIdx = SERVICES_LIST.findIndex((s: ServiceDefinition) => s.id === def.id);
+          const insertAt = merged.findIndex(
+            (s: ServiceDefinition) => SERVICES_LIST.findIndex((x: ServiceDefinition) => x.id === s.id) > defIdx
+          );
+          if (insertAt >= 0) merged.splice(insertAt, 0, def);
+          else merged.push(def);
+        }
+      }
+      return merged;
     }
     return SERVICES_LIST;
   });

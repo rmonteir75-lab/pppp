@@ -294,6 +294,126 @@ export const SERVICES_LIST: ServiceDefinition[] = [
     ]
   },
   {
+    id: 'pintura',
+    title: 'Pintura',
+    shortDescription: 'Pintura residencial e comercial, interna e externa.',
+    fullDescription: 'Pintor profissional para pintura de paredes, tetos, fachadas e muros, com preparação da superfície, massa corrida, textura e acabamento limpo para residências, empresas e condomínios.',
+    iconName: 'PaintRoller',
+    color: 'bg-rose-600',
+    fields: [
+      {
+        label: 'Tipo de pintura',
+        type: 'select',
+        options: ['Pintura interna (paredes e teto)', 'Pintura externa / fachada', 'Muro e portão', 'Massa corrida e textura', 'Repintura / retoques']
+      },
+      {
+        label: 'Tamanho aproximado',
+        type: 'select',
+        options: ['Um cômodo', 'Apartamento / casa pequena', 'Casa grande', 'Empresa / condomínio']
+      }
+    ]
+  },
+  {
+    id: 'eletrica',
+    title: 'Elétrica',
+    shortDescription: 'Eletricista para tomadas, chuveiro, disjuntores e instalações.',
+    fullDescription: 'Eletricista para troca e instalação de tomadas e interruptores, chuveiro, ventilador de teto, luminárias, quadro de disjuntores, fiação e correção de curto-circuito com segurança.',
+    iconName: 'PlugZap',
+    color: 'bg-amber-600',
+    fields: [
+      {
+        label: 'Tipo de serviço elétrico',
+        type: 'select',
+        options: ['Tomadas e interruptores', 'Chuveiro / resistência', 'Ventilador de teto / luminárias', 'Quadro de disjuntores / curto-circuito', 'Instalação elétrica nova']
+      },
+      {
+        label: 'Urgência',
+        type: 'select',
+        options: ['Sem energia / urgente', 'Pode agendar', 'Orçamento para obra / reforma']
+      }
+    ]
+  },
+  {
+    id: 'hidraulica',
+    title: 'Hidráulica / Encanador',
+    shortDescription: 'Encanador para vazamentos, torneiras, canos e descargas.',
+    fullDescription: 'Encanador para conserto de vazamentos, troca de torneiras, sifões, registros e descargas, reparo em canos e instalações hidráulicas em residências, empresas e condomínios.',
+    iconName: 'Droplets',
+    color: 'bg-blue-500',
+    fields: [
+      {
+        label: 'Tipo de serviço hidráulico',
+        type: 'select',
+        options: ['Vazamento em cano / parede', 'Troca de torneira / sifão / registro', 'Descarga / caixa acoplada', 'Instalação hidráulica nova', 'Outro reparo hidráulico']
+      },
+      {
+        label: 'Urgência',
+        type: 'select',
+        options: ['Vazando agora / urgente', 'Pode agendar', 'Orçamento para obra / reforma']
+      }
+    ]
+  },
+  {
+    id: 'desentupimento',
+    title: 'Desentupimento',
+    shortDescription: 'Desentupimento de ralos, pias, vasos e rede de esgoto.',
+    fullDescription: 'Desentupidora com equipamento profissional para ralos, pias, vasos sanitários, caixas de gordura e rede de esgoto, com atendimento rápido para residências, empresas e condomínios.',
+    iconName: 'Wrench',
+    color: 'bg-stone-600',
+    fields: [
+      {
+        label: 'O que está entupido?',
+        type: 'select',
+        options: ['Ralo (banheiro / área de serviço)', 'Pia da cozinha / lavatório', 'Vaso sanitário', 'Caixa de gordura / rede de esgoto', 'Outro ponto']
+      },
+      {
+        label: 'Urgência',
+        type: 'select',
+        options: ['Urgente (retornando água / esgoto)', 'Pode agendar']
+      }
+    ]
+  },
+  {
+    id: 'ar_condicionado',
+    title: 'Ar-Condicionado',
+    shortDescription: 'Instalação, manutenção e higienização de ar-condicionado.',
+    fullDescription: 'Instalação e manutenção de ar-condicionado split e de janela, higienização completa, carga de gás e correção de defeitos (não gela, vazando água, ruído) para residências e empresas.',
+    iconName: 'Snowflake',
+    color: 'bg-sky-500',
+    fields: [
+      {
+        label: 'Tipo de serviço',
+        type: 'select',
+        options: ['Instalação de aparelho novo', 'Manutenção / não está gelando', 'Higienização e limpeza', 'Carga de gás', 'Remoção / mudança de local']
+      },
+      {
+        label: 'Tipo de aparelho',
+        type: 'select',
+        options: ['Split (parede)', 'Janela', 'Multi-split / cassete', 'Não sei informar']
+      }
+    ]
+  },
+  {
+    id: 'vidracaria',
+    title: 'Vidraçaria',
+    shortDescription: 'Box, janelas, portas e espelhos de vidro sob medida.',
+    fullDescription: 'Vidraceiro para instalação e troca de box de banheiro, janelas e portas de vidro temperado, espelhos sob medida, fechamento de sacada e reposição de vidros quebrados ou trincados.',
+    iconName: 'AppWindow',
+    color: 'bg-teal-500',
+    fields: [
+      {
+        label: 'Tipo de serviço',
+        type: 'select',
+        options: ['Box de banheiro', 'Janela / porta de vidro', 'Espelho sob medida', 'Troca de vidro quebrado / trincado', 'Fechamento de sacada / varanda']
+      },
+      {
+        label: 'Necessidade',
+        type: 'select',
+        options: ['Instalação nova sob medida', 'Troca / reposição', 'Reparo (roldanas, vedação, ferragens)']
+      }
+    ]
+  },
+  {
     id: 'montagem_moveis',
     title: 'Montagem de Móveis',
     shortDescription: 'Montagem, desmontagem e reparos em móveis novos e usados.',
