@@ -47,6 +47,24 @@ import {
   ClipboardList
 } from 'lucide-react';
 
+// Aviso de cadastro aprovado para o prestador (pedido do Rudson, 2026-12-16).
+// O WhatsApp principal da SM está no Tidio gratuito, que não envia template
+// fora da janela de 24h; por isso o aviso é 1 toque: ao aprovar, abre o
+// WhatsApp do prestador com a mensagem pronta para enviar.
+export const buildApprovedWhatsAppLink = (pr: ProfessionalProfile): string | null => {
+  const digits = (pr.phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const intl = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+  const firstName = (pr.fullName || '').trim().split(/\s+/)[0] || '';
+  const services = (pr.categories || [])
+    .map((c) => c.replace(/_/g, ' '))
+    .filter(Boolean)
+    .join(', ');
+  const serviceText = services ? `pedidos de ${services}` : 'pedidos da sua área';
+  const msg = `Olá, ${firstName}! Seu cadastro na SM Express foi aprovado ✅ Agora você pode receber ${serviceText} aqui pela plataforma. Quando surgir um pedido da sua área, a gente te chama no WhatsApp com os detalhes e o valor. Qualquer dúvida, fala com a gente por aqui. Bem-vindo(a) à SM Express!`;
+  return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
+};
+
 interface AdminDashboardProps {
   requests?: ServiceRequest[];
   users?: UserAccount[];
@@ -793,7 +811,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   if (!window.confirm(`${verb} o prestador ${pr.fullName}?`)) return;
                   const fn = status === 'aprovado' ? onApproveProfessional : onSetProfessionalStatus;
                   const ok = fn ? await fn(pr.id, status) : false;
-                  if (ok) setSuccessMessage(`${pr.fullName}: ${verb.toLowerCase()} com sucesso. Status atual: ${status}.`);
+                  if (ok) {
+                    setSuccessMessage(`${pr.fullName}: ${verb.toLowerCase()} com sucesso. Status atual: ${status}.`);
+                    if (status === 'aprovado') {
+                      const link = buildApprovedWhatsAppLink(pr);
+                      if (link) window.open(link, '_blank');
+                    }
+                  }
                 };
                 return (
                   <div key={pr.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -809,6 +833,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button disabled={!isAdminSession} onClick={() => act('aprovado', 'Aprovar')} className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-xs rounded-xl shadow-sm">
                           Aprovar prestador
                         </button>
+                      )}
+                      {pr.status === 'aprovado' && buildApprovedWhatsAppLink(pr) && (
+                        <a href={buildApprovedWhatsAppLink(pr) || '#'} target="_blank" rel="noreferrer" className="px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl inline-flex items-center">
+                          Avisar aprovado no WhatsApp
+                        </a>
                       )}
                       {pr.status === 'pendente_aprovacao' && (
                         <button disabled={!isAdminSession} onClick={() => act('rejeitado', 'Rejeitar')} className="px-3 py-2.5 bg-white hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed text-red-700 border border-red-300 font-bold text-xs rounded-xl">
